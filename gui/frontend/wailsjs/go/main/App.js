@@ -218,6 +218,10 @@ export function WiFiAutoOptimizeJSON() {
   return window['go']['main']['App']['WiFiAutoOptimizeJSON']();
 }
 
+export function WiFiAutoOptimizePreviewJSON() {
+  return window['go']['main']['App']['WiFiAutoOptimizePreviewJSON']();
+}
+
 export function WiFiChannelAnalysisJSON() {
   return window['go']['main']['App']['WiFiChannelAnalysisJSON']();
 }

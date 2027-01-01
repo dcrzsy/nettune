@@ -33,6 +33,7 @@ import {
     DisconnectWiFi,
     WiFiChannelAnalysisJSON,
     WiFiAutoOptimizeJSON,
+    WiFiAutoOptimizePreviewJSON,
     GetWiFiPrioritiesJSON,
     SetWiFiPriorityJSON,
     SetWiFiAutoConnectJSON,
@@ -1575,6 +1576,8 @@ interface WifiState {
     passCache: Record<string, any>;
     /** 信道分析结果 */
     channel: any;
+    /** 一键优化预览（不执行）：用于判断是否有可自动优化项 */
+    autoPreview: any;
     /** 已保存 WiFi 的自动连接优先级（name → priority） */
     priorities: Record<string, any>;
     /** 路由器管理页信息（惰性加载） */
@@ -1594,6 +1597,7 @@ const wifiState: WifiState = {
     openPass: '',
     passCache: {},
     channel: null,
+    autoPreview: null,
     priorities: {},
     router: null,
     verifyPending: null,
@@ -1931,12 +1935,13 @@ async function loadWifi(btn: HTMLButtonElement | null) {
         if (saved) saved.innerHTML = skeletonRows(3);
     }
     try {
-        const [curRaw, savedRaw, scanRaw, chanRaw, prioRaw] = await Promise.all([
+        const [curRaw, savedRaw, scanRaw, chanRaw, prioRaw, autoRaw] = await Promise.all([
             GetWiFiCurrentJSON(),
             GetWiFiListJSON(),
             GetWiFiScanJSON(),
             WiFiChannelAnalysisJSON(),
             GetWiFiPrioritiesJSON().catch(() => '[]'),
+            WiFiAutoOptimizePreviewJSON().catch(() => ''),
         ]);
         try {
             const prioList = JSON.parse(prioRaw);
@@ -1959,6 +1964,11 @@ async function loadWifi(btn: HTMLButtonElement | null) {
             wifiState.channel = JSON.parse(chanRaw);
         } catch {
             wifiState.channel = null;
+        }
+        try {
+            wifiState.autoPreview = autoRaw ? JSON.parse(autoRaw) : null;
+        } catch {
+            wifiState.autoPreview = null;
         }
         if (!wifiState.router) {
             RouterInfoJSON().then((r) => {
@@ -2236,6 +2246,14 @@ function renderWifiChannel() {
     // 已保存网络里带宽更宽 / 估算吞吐更高的 AP（可直接切换）
     const fasterAPs: any[] = Array.isArray(data.fasterAPs) ? data.fasterAPs : [];
 
+    // 只有确实存在“可自动执行的优化”时才显示「一键优化」按钮：
+    // 信道看起来最优（或问题只能去路由器上改）时，不显示一个点了也没用的按钮
+    const plannedSteps = ((wifiState.autoPreview?.steps || []) as any[]).filter((s) => s && s.status === 'planned');
+    const hasAutoAction = plannedSteps.length > 0;
+    const autoTitle = hasAutoAction
+        ? `将自动执行：${plannedSteps.map((s) => s.title).join('、')}`
+        : '自动执行本机能做的优化：切 5G 频段、锁定最佳节点、关闭 WiFi 省电';
+
     el.innerHTML = `
         <div class="sec">
             <h2>信道优化</h2>
@@ -2244,7 +2262,7 @@ function renderWifiChannel() {
         <div class="chan-card">
             <div class="chan-top">
                 <div class="chan-summary">${escapeHtml(data.summary || '')}</div>
-                <button class="btn btn-solid" id="btn-auto-opt" title="自动执行本机能做的优化：切 5G 频段、锁定最佳节点、关闭 WiFi 省电">一键优化</button>
+                ${hasAutoAction ? `<button class="btn btn-solid" id="btn-auto-opt" title="${escapeHtml(autoTitle)}">一键优化${plannedSteps.length > 1 ? ` (${plannedSteps.length})` : ''}</button>` : ''}
             </div>
             <div class="chan-band-row">
                 <div class="chan-band">

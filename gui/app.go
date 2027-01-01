@@ -371,6 +371,11 @@ func (a *App) WiFiAutoOptimizeJSON() string {
 	return core.WiFiAutoOptimizeJSON()
 }
 
+// WiFiAutoOptimizePreviewJSON 一键优化预览：返回有哪些可自动执行的优化（不执行）
+func (a *App) WiFiAutoOptimizePreviewJSON() string {
+	return core.WiFiAutoOptimizePreviewJSON()
+}
+
 // WiFiLockBSSIDJSON 把当前连接锁定到指定 BSSID（空字符串取消锁定）
 func (a *App) WiFiLockBSSIDJSON(bssid string) string {
 	return core.WiFiLockBSSIDJSON(bssid)

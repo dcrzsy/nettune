@@ -109,6 +109,8 @@ export function WhoisJSON(arg1:string):Promise<string>;
 
 export function WiFiAutoOptimizeJSON():Promise<string>;
 
+export function WiFiAutoOptimizePreviewJSON():Promise<string>;
+
 export function WiFiChannelAnalysisJSON():Promise<string>;
 
 export function WiFiLockBSSIDJSON(arg1:string):Promise<string>;

@@ -506,6 +506,25 @@ const EN: Record<string, string> = {
     '失败项': 'Failed',
     '已保存的 WiFi 密码': 'Saved WiFi passwords',
 
+    '将自动执行：': 'Will run automatically: ',
+    '、': ', ',
+    '自动执行本机能做的优化：切 5G 频段、锁定最佳节点、关闭 WiFi 省电': 'Runs local optimizations: switch to 5G, pin best AP, disable WiFi power save',
+
+    // 信道图提示 / 优先级等零散文案
+    '信道 ': 'Channel ',
+    ' · 干扰分 ': ' · interference ',
+    '不含自家路由器': 'excludes own router',
+    ' 个网络': ' networks',
+    ' · 当前': ' · current',
+    ' · 推荐': ' · recommended',
+    '推荐 ': 'Rec ',
+    '优先级': 'Priority',
+    '普通 ': 'Normal ',
+    '最高 ': 'Max ',
+    '高 ': 'High ',
+    '低 ': 'Low ',
+    '不自动连接': 'Never auto-connect',
+
 };
 
 // 按长度降序排列的键，保证长短语优先匹配

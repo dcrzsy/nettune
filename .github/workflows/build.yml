@@ -49,25 +49,16 @@ jobs:
           (cd core && go vet ./...)
           (cd gui && go vet ./...)
 
+      # 用 go install 构建（Go 1.26 工具链），避免预编译版 golangci-lint 版本过旧不支持 go 1.26
+      - name: Install golangci-lint
+        run: go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8
+
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
-        with:
-          version: v1.64.8
-          args: --timeout=5m
-
-      - name: golangci-lint (core)
-        uses: golangci/golangci-lint-action@v6
-        with:
-          version: v1.64.8
-          working-directory: core
-          args: --timeout=5m
-
-      - name: golangci-lint (gui)
-        uses: golangci/golangci-lint-action@v6
-        with:
-          version: v1.64.8
-          working-directory: gui
-          args: --timeout=5m
+        run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          golangci-lint run --timeout=5m ./...
+          (cd core && golangci-lint run --timeout=5m ./...)
+          (cd gui && golangci-lint run --timeout=5m ./...)
 
       - name: Unit tests
         run: |

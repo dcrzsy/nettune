@@ -2,6 +2,8 @@
 /gui/build/bin/
 /gui/frontend/dist/
 /gui/frontend/node_modules/
+/build/
+/dist/
 /tools/
 .tools/
 __pycache__/

@@ -44,6 +44,13 @@ jobs:
           export PATH="$HOME/go/bin:$PATH"
           wails build -tags webkit2_41
 
+      - name: Build .deb package
+        run: |
+          set -e
+          VER="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then VER="0.0.0-dev"; fi
+          VERSION="${VER}" ./packaging/build-deb.sh
+
       - name: Package install bundle
         run: |
           set -e
@@ -62,6 +69,7 @@ jobs:
           name: nettune-linux-x64
           path: |
             dist/nettune-linux-x64.tar.gz
+            dist/nettune_*.deb
             build/nettune
             gui/build/bin/nettune-gui
 
@@ -73,5 +81,6 @@ jobs:
           generate_release_notes: true
           files: |
             dist/nettune-linux-x64.tar.gz
+            dist/nettune_*.deb
             build/nettune
             gui/build/bin/nettune-gui

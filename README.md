@@ -29,25 +29,36 @@
 
 依赖：Linux 桌面环境（GUI 需要 `webkit2gtk-4.1`）；CLI 依赖常见系统命令，如 `ip`、`nmcli`、`ping`、`resolvectl`、`iw` 等（缺失时会给出提示）。
 
-### 方式一：下载发布包（推荐）
+### 方式一：`.deb` 安装包（Debian / Ubuntu / Mint，推荐）
 
-在 [Releases](https://github.com/dcrzsy/nettune/releases) 页面下载最新版本：
+在 [Releases](https://github.com/dcrzsy/nettune/releases) 页面下载 `nettune_<版本>_amd64.deb`，然后：
 
-- `nettune-linux-x64.tar.gz`：完整安装包（CLI + GUI + install.sh）
+```bash
+sudo apt install ./nettune_1.0.0_amd64.deb
+```
+
+安装完成后：
+- 命令行：直接运行 `nettune`（例如 `nettune check`、`nettune wifi-analysis`）
+- 桌面：在应用菜单里打开「NetTune 网络工具」，或运行 `nettune-gui`
+- 自动配置好桌面启动项、polkit 策略与免密规则，之后使用不再反复询问管理员密码
+- 若之前用 `install.sh` 装过，会自动清理旧的 `/usr/local/bin` 残留，避免两份程序冲突
+
+卸载：`sudo apt remove nettune`
+
+### 方式二：压缩包 / 单文件二进制
+
+Releases 页面还提供：
+
+- `nettune-linux-x64.tar.gz`：完整安装包（CLI + GUI + install.sh），适用于任意 Linux 发行版
 - `nettune` / `nettune-gui`：单独的可执行文件（可直接运行，不自动创建菜单项）
 
 ```bash
 tar -xzf nettune-linux-x64.tar.gz
 cd nettune-linux-x64
-
-# 推荐：安装到 /usr/local/bin，并配置好桌面启动项与免密提权规则
-sudo ./install.sh
-
-# 或仅安装到当前用户 ~/.local/bin
-./install.sh
+sudo ./install.sh     # 安装到 /usr/local/bin
 ```
 
-### 方式二：从源码构建安装
+### 方式三：从源码构建安装
 
 ```bash
 git clone git@github.com:dcrzsy/nettune.git

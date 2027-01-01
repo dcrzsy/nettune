@@ -17,8 +17,19 @@ export function langPref(): LangPref {
 }
 
 export function systemLang(): Lang {
-    const l = (navigator.language || 'zh-CN').toLowerCase();
+    const l = effectiveNavigatorLang().toLowerCase();
     return l.startsWith('zh') ? 'zh' : 'en';
+}
+
+/** 供外部（如 Wails 后端 GetSystemLang）覆盖系统语言（Wails/Linux 下 navigator.language 可能固定为 en-US） */
+let systemLangOverride: string = '';
+export function setSystemLang(lang: string): void {
+    systemLangOverride = (lang || '').toLowerCase();
+}
+function effectiveNavigatorLang(): string {
+    // 优先使用后端探测到的真实系统语言（LC_ALL/LANG/LC_MESSAGES）
+    if (systemLangOverride) return systemLangOverride;
+    return navigator.language || 'zh-CN';
 }
 
 export function currentLang(): Lang {

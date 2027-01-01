@@ -58,6 +58,10 @@ export function GetPublicIPDetailJSON() {
   return window['go']['main']['App']['GetPublicIPDetailJSON']();
 }
 
+export function GetSystemLang() {
+  return window['go']['main']['App']['GetSystemLang']();
+}
+
 export function GetVersion() {
   return window['go']['main']['App']['GetVersion']();
 }

@@ -214,6 +214,42 @@ func (a *App) RunLocalPortsJSON() string {
 	return core.LocalPortsJSON()
 }
 
+// GetSystemLang 返回系统界面语言（用于「跟随系统」语言的判断）
+func (a *App) GetSystemLang() string {
+	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		v := strings.TrimSpace(os.Getenv(k))
+		if v == "" {
+			continue
+		}
+		v = strings.ToLower(v)
+		if v == "c" || v == "posix" {
+			return "en"
+		}
+		if v == "c.utf-8" || v == "c.utf8" {
+			return "en"
+		}
+		if strings.HasPrefix(v, "zh") {
+			return "zh"
+		}
+		if strings.HasPrefix(v, "en") {
+			return "en"
+		}
+		return strings.SplitN(v, ".", 2)[0]
+	}
+	// 兜底：读 /etc/default/locale
+	if b, err := os.ReadFile("/etc/default/locale"); err == nil {
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(line, "LANG=") {
+				v := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "LANG=")))
+				if strings.HasPrefix(v, "zh") {
+					return "zh"
+				}
+			}
+		}
+	}
+	return "en"
+}
+
 // CheckDepsJSON 检查运行依赖
 func (a *App) CheckDepsJSON() string {
 	return core.CheckDepsJSON()

@@ -1,6 +1,6 @@
 import './style.css';
 import './app.css';
-import { applyDocumentLang, langPref, localizeNode, setLangPref, startLocalizationObserver, type LangPref } from './i18n';
+import { applyDocumentLang, langPref, localizeNode, setLangPref, setSystemLang, startLocalizationObserver, type LangPref } from './i18n';
 
 import {
     IsRoot,
@@ -12,6 +12,7 @@ import {
     RestartApp,
     CheckDepsJSON,
     InstallDepsJSON,
+    GetSystemLang,
     GetNetworkInfoJSON,
     RunCheckJSON,
     GetPublicIPDetailJSON,
@@ -3875,13 +3876,23 @@ function renderText(body: HTMLElement, title: string, text: string) {
 /* ============================================================
    启动
    ============================================================ */
-applyDocumentLang();
+// 先从后端取真实系统语言（Wails/Linux 下 navigator.language 可能固定为 en-US），再应用界面语言
+async function bootI18n() {
+    try {
+        const l = await GetSystemLang();
+        if (l) setSystemLang(l);
+    } catch { /* ignore */ }
+    applyDocumentLang();
+}
+bootI18n();
 initTheme();
 
 buildShell();
 const appRoot = document.getElementById('app') as HTMLElement;
 startLocalizationObserver(appRoot);
 localizeNode(appRoot);
+// 后端语言探测完成后再次本地化首屏（初始渲染时可能还没拿到系统语言）
+void bootI18n().then(() => { localizeNode(appRoot); });
 // buildShell 生成顶栏按钮后，同步一次主题图标与文字
 applyTheme(themePref);
 go('wifi');

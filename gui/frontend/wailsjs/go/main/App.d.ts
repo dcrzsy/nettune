@@ -29,6 +29,8 @@ export function GetPublicIPDetail():Promise<string>;
 
 export function GetPublicIPDetailJSON():Promise<string>;
 
+export function GetSystemLang():Promise<string>;
+
 export function GetVersion():Promise<string>;
 
 export function GetWiFiCurrent():Promise<string>;

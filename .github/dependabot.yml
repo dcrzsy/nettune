@@ -1,10 +1,24 @@
 version: 2
 updates:
+  # GitHub Actions：只做小版本/补丁升级，避免大版本破坏构建
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Go 模块：分组，小版本合并成一个 PR
   - package-ecosystem: gomod
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
   - package-ecosystem: gomod
     directory: "/core"
     schedule:
@@ -15,12 +29,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+
+  # 前端依赖：devDependencies 合并成组，暂不自动升级大版本（vite/typescript 大版本需手工适配）
   - package-ecosystem: npm
     directory: "/gui/frontend"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: github-actions
-    directory: "/"
-    schedule:
-      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      frontend:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -630,6 +630,10 @@ func PrintChangelog() {
 			if t == "" {
 				continue
 			}
+			if strings.HasPrefix(t, "#") {
+				fmt.Printf("    %s\n", strings.TrimSpace(strings.TrimLeft(t, "#")))
+				continue
+			}
 			t = strings.TrimLeft(t, "-* ")
 			fmt.Printf("    · %s\n", t)
 		}

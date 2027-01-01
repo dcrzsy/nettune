@@ -38,20 +38,20 @@ jobs:
           (cd gui && go vet ./...)
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v10
         with:
           version: v1.64.8
           args: --timeout=5m
 
       - name: golangci-lint (core)
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v10
         with:
           version: v1.64.8
           working-directory: core
           args: --timeout=5m
 
       - name: golangci-lint (gui)
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v10
         with:
           version: v1.64.8
           working-directory: gui

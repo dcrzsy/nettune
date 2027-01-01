@@ -214,6 +214,43 @@ func (a *App) RunLocalPortsJSON() string {
 	return core.LocalPortsJSON()
 }
 
+// GetVersion 返回当前版本号
+func (a *App) GetVersion() string {
+	return core.Version
+}
+
+// VersionInfoJSON 返回当前版本、安装方式与更新日志
+func (a *App) VersionInfoJSON() string {
+	return core.VersionInfoJSON()
+}
+
+// CheckUpdateJSON 检查新版本（GitHub Releases）
+func (a *App) CheckUpdateJSON() string {
+	return core.UpdateCheckJSON()
+}
+
+// ApplyUpdateJSON 下载并安装最新版本
+func (a *App) ApplyUpdateJSON() string {
+	return core.ApplyUpdateJSON()
+}
+
+// RestartApp 重新启动本程序（更新后生效）
+func (a *App) RestartApp() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "无法获取程序路径: " + err.Error()
+	}
+	cmd := exec.Command(exe)
+	cmd.Env = os.Environ()
+	if err := cmd.Start(); err != nil {
+		return "启动失败: " + err.Error()
+	}
+	if a.ctx != nil {
+		runtime.Quit(a.ctx)
+	}
+	return ""
+}
+
 // GetPublicIPDetailJSON 返回公网 IP 详细信息 JSON（结构化字段）
 func (a *App) GetPublicIPDetailJSON() string {
 	return core.PublicIPDetailJSON()

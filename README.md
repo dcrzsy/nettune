@@ -97,6 +97,12 @@ sudo nettune wifi-optimize --apply  # 一键优化（切 5G / 更宽带宽 AP / 
 nettune wifi-priority             # 已保存 WiFi 的自动连接优先级
 nettune wifi-priority "Home-5G" 20
 
+# 更新与版本
+nettune version                   # 当前版本
+nettune changelog                 # 更新日志
+nettune update                    # 检查新版本（只预览）
+sudo nettune update --apply       # 下载并安装新版本
+
 # 小工具
 nettune speedtest
 nettune ports
@@ -112,6 +118,14 @@ nettune-gui        # 桌面菜单或命令行，按需请求一次管理员权�
 ```
 
 共五个页面：**WiFi**、**网络信息**、**连通诊断**、**小工具**、**网络重置**。
+
+## 更新日志与自动更新
+
+- 更新日志见 [CHANGELOG.md](CHANGELOG.md)（界面侧栏版本号 →「关于与更新」里也能看到完整日志）。
+- **新版本检测**：GUI 启动后会在后台向 GitHub Releases 检查最新版本；发现新版本时侧栏版本号显示红点并提示。
+- **自动更新**：默认开启。发现新版本后自动下载并安装（`.deb` 安装用 `apt-get` 升级，压缩包安装自动替换二进制），完成后提示「立即重启」生效；可在「关于与更新」里关闭自动更新，或临时忽略某个版本。
+- 命令行：`nettune update` 只检查，`sudo nettune update --apply` 下载并安装。
+- 源码构建的版本号为 `dev`，不会参与自动更新比较。
 
 ## 自动发布
 
@@ -156,6 +170,7 @@ nettune/
 ├── main.go              # CLI 入口
 ├── go.mod               # module nettune（replace nettune/core => ./core）
 ├── install.sh           # 安装脚本
+├── CHANGELOG.md         # 更新日志（指向 core/CHANGELOG.md）
 └── gui/                 # Wails GUI 工程
     ├── app.go           # 暴露给前端的后端方法
     ├── frontend/        # 前端（TypeScript + CSS）

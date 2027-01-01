@@ -178,6 +178,15 @@ func main() {
 			os.Exit(1)
 		}
 		core.RunWhois(args[0])
+	case "version", "--version":
+		core.PrintVersion()
+	case "changelog":
+		core.PrintChangelog()
+	case "update":
+		fs := flag.NewFlagSet("update", flag.ExitOnError)
+		apply := fs.Bool("apply", false, "下载并安装最新版本（需要 root 权限）")
+		fs.Parse(os.Args[2:])
+		core.RunUpdate(*apply)
 	case "-h", "--help", "help":
 		printUsage()
 	default:
@@ -215,6 +224,11 @@ WiFi:
   wifi-optimize     一键优化（切 5G / 换更宽带宽的 AP / 锁最佳节点 / 关省电），默认预览
   wifi-priority     显示/设置已保存 WiFi 的自动连接优先级（数字越大越优先）
                     例: nettune wifi-priority "501-5G" 20 / nettune wifi-priority "501-5G" off
+
+更新:
+  version           显示当前版本
+  changelog         显示更新日志
+  update            检查新版本（--apply 下载并安装）
 
 小工具:
   speedtest         下载速度测试

@@ -119,7 +119,10 @@ cat > "${ROOTFS}/etc/sudoers.d/nettune" <<'EOF'
 EOF
 chmod 0440 "${ROOTFS}/etc/sudoers.d/nettune"
 
-install -m 0644 "${ROOT}/README.md" "${ROOTFS}/usr/share/doc/nettune/README.md"
+install -m 0644 -L "${ROOT}/README.md" "${ROOTFS}/usr/share/doc/nettune/README.md"
+if [ -f "${ROOT}/CHANGELOG.md" ]; then
+    install -m 0644 -L "${ROOT}/CHANGELOG.md" "${ROOTFS}/usr/share/doc/nettune/CHANGELOG.md"
+fi
 if [ -f "${ROOT}/LICENSE" ]; then
     install -m 0644 "${ROOT}/LICENSE" "${ROOTFS}/usr/share/doc/nettune/LICENSE"
 fi

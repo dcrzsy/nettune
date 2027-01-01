@@ -4,6 +4,11 @@ import './app.css';
 import {
     IsRoot,
     RelaunchAsRoot,
+    GetVersion,
+    VersionInfoJSON,
+    CheckUpdateJSON,
+    ApplyUpdateJSON,
+    RestartApp,
     GetNetworkInfoJSON,
     RunCheckJSON,
     GetPublicIPDetailJSON,
@@ -259,6 +264,237 @@ function initTheme() {
 }
 
 /* ============================================================
+   版本、更新日志与新版本检测 / 自动更新
+   ============================================================ */
+const UPDATE_SKIP_KEY = 'nettune-skip-version';
+let updateInfo: any = null;
+
+function autoUpdateEnabled(): boolean {
+    return localStorage.getItem('nettune-autoupdate') !== '0';
+}
+function setAutoUpdateEnabled(on: boolean) {
+    localStorage.setItem('nettune-autoupdate', on ? '1' : '0');
+}
+function installModeLabel(mode: string): string {
+    switch (mode) {
+        case 'deb': return 'deb 安装包';
+        case 'user': return '用户级安装（~/.local/bin）';
+        default: return '系统安装（/usr/local/bin）';
+    }
+}
+
+async function initVersionAndUpdate() {
+    try {
+        const v = await GetVersion();
+        const el = document.getElementById('ws-ver');
+        if (el) el.textContent = v === 'dev' ? 'dev' : `v${v}`;
+    } catch { /* ignore */ }
+    // 启动后稍等再后台检查更新，不阻塞首屏
+    setTimeout(() => { void autoCheckUpdate(); }, 900);
+}
+
+/** 启动时自动检查新版本，开启自动更新则后台安装 */
+async function autoCheckUpdate() {
+    try {
+        const info = JSON.parse(await CheckUpdateJSON());
+        updateInfo = info;
+        markUpdateBadge();
+        if (!info || !info.hasUpdate) return;
+        if (localStorage.getItem(UPDATE_SKIP_KEY) === info.latest) return;
+        if (autoUpdateEnabled()) {
+            toast(`发现新版本 v${info.latest}，正在自动更新…`, 'info');
+            await applyUpdate(true);
+        } else {
+            toast(`发现新版本 v${info.latest}，点击侧栏版本号查看更新`, 'info');
+        }
+    } catch { /* 检查失败不影响使用 */ }
+}
+
+function markUpdateBadge() {
+    const el = document.getElementById('ws-ver');
+    if (el) el.classList.toggle('has-update', !!updateInfo?.hasUpdate);
+}
+
+function formatReleaseNotes(md: string): string {
+    const lines = String(md || '').split('\n');
+    let html = '';
+    for (const raw of lines) {
+        const t = raw.trim();
+        if (!t) continue;
+        if (t.startsWith('### ')) {
+            html += `<div class="rel-h">${escapeHtml(t.slice(4))}</div>`;
+        } else if (t.startsWith('## ')) {
+            html += `<div class="rel-h">${escapeHtml(t.slice(3))}</div>`;
+        } else if (t.startsWith('- ') || t.startsWith('* ')) {
+            html += `<div class="rel-item">${escapeHtml(t.slice(2))}</div>`;
+        } else {
+            html += `<div class="rel-item">${escapeHtml(t)}</div>`;
+        }
+    }
+    return html;
+}
+
+async function applyUpdate(silent = false) {
+    progressStart();
+    let res: any;
+    try {
+        res = JSON.parse(await ApplyUpdateJSON());
+    } catch (err) {
+        res = { ok: false, message: String(err) };
+    } finally {
+        progressDone();
+    }
+    if (res?.ok) {
+        markUpdateBadge();
+        const el = document.getElementById('ws-ver');
+        if (el) el.classList.remove('has-update');
+        if (silent) {
+            toast(`已更新到 v${res.to}，重新启动后生效`, 'ok');
+            showRestartBar();
+        } else {
+            openUpdateModal(res);
+        }
+        return res;
+    }
+    if (silent) {
+        toast(`自动更新失败：${res?.message || '未知错误'}`, 'err');
+    } else {
+        openUpdateModal(null, res?.message || '更新失败');
+    }
+    return res;
+}
+
+/** 提示条：「重启生效」 */
+function showRestartBar() {
+    if (document.getElementById('restart-bar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'restart-bar';
+    bar.className = 'restart-bar';
+    bar.innerHTML = `
+        <span>新版本已安装，重启后生效</span>
+        <button class="btn btn-sm btn-solid" id="restart-now">立即重启</button>
+        <button class="btn btn-sm" id="restart-later">稍后</button>`;
+    const host = document.getElementById('app') || document.body;
+    host.appendChild(bar);
+    bar.querySelector('#restart-now')!.addEventListener('click', () => { void restartApp(); });
+    bar.querySelector('#restart-later')!.addEventListener('click', () => bar.remove());
+    requestAnimationFrame(() => bar.classList.add('show'));
+}
+
+async function restartApp() {
+    try {
+        const err = await RestartApp();
+        if (err) toast(err, 'err');
+    } catch (e) {
+        toast('重启失败: ' + String(e), 'err');
+    }
+}
+
+async function openUpdateModal(updateResult: any = null, errorMsg = '') {
+    const m = openModal('关于与更新', `<div class="modal-state"><span class="spinner"></span><div><b>正在获取版本信息…</b><span>检查最新版本与更新日志</span></div></div>`);
+    let vinfo: any = { version: 'dev', installMode: 'system', changelog: [] };
+    let info: any = updateInfo;
+    try {
+        vinfo = JSON.parse(await VersionInfoJSON());
+        info = JSON.parse(await CheckUpdateJSON());
+        updateInfo = info;
+        markUpdateBadge();
+    } catch { /* ignore */ }
+    const cur = vinfo.version === 'dev' ? 'dev' : 'v' + vinfo.version;
+    const latest = info?.latest ? 'v' + info.latest : '—';
+    const hasUpdate = !!info?.hasUpdate;
+    const history: any[] = Array.isArray(vinfo.changelog) ? vinfo.changelog : [];
+
+    let statusHtml = '';
+    if (updateResult?.ok) {
+        statusHtml = `<span class="pill pill-ok">已更新到 v${escapeHtml(updateResult.to || info?.latest || '')}</span>`;
+    } else if (info?.error && !info?.latest) {
+        statusHtml = `<span class="pill pill-off">检查失败</span><span class="dim">${escapeHtml(info.error)}</span>`;
+    } else if (hasUpdate) {
+        statusHtml = `<span class="pill pill-bad">发现新版本 ${escapeHtml(latest)}</span>`;
+    } else {
+        statusHtml = `<span class="pill pill-ok">已是最新版本</span>`;
+    }
+
+    m.body.innerHTML = `
+        <div class="modal-result">
+            <div class="upd-head">
+                <div class="upd-cur">
+                    <span class="mut">当前版本</span>
+                    <b class="mono">${escapeHtml(cur)}</b>
+                    <span class="dim upd-mode">${escapeHtml(installModeLabel(vinfo.installMode || 'system'))}</span>
+                </div>
+                <div class="upd-status">${statusHtml}</div>
+            </div>
+
+            ${updateResult?.ok ? `
+            <div class="upd-done">
+                <span class="pill pill-ok">更新完成</span>
+                <span>${escapeHtml(updateResult.message || '')}</span>
+                <button class="btn btn-solid btn-sm" id="upd-restart">立即重启</button>
+            </div>` : ''}
+            ${errorMsg ? `<div class="error-box" style="margin-top:8px">${svg(IC.alert, 'ico ico-14')}<div><b>更新失败</b> — ${escapeHtml(errorMsg)}</div></div>` : ''}
+
+            ${hasUpdate && info?.notes ? `
+            <div class="upd-section">
+                <div class="upd-section-title">新版本 v${escapeHtml(info.latest)} 更新内容${info.publishedAt ? ` <span class="dim">· ${escapeHtml(String(info.publishedAt).slice(0, 10))}</span>` : ''}</div>
+                <div class="rel-notes">${formatReleaseNotes(info.notes)}</div>
+            </div>` : ''}
+
+            <div class="upd-actions">
+                ${hasUpdate
+                    ? `<button class="btn btn-solid" id="upd-apply">立即更新${info?.downloadName ? `（${info.downloadName.endsWith('.deb') ? '.deb' : '压缩包'}）` : ''}</button>`
+                    : `<button class="btn" id="upd-check">重新检查</button>`}
+                ${hasUpdate ? `<button class="btn" id="upd-skip">忽略此版本</button>` : ''}
+                <button class="btn" id="upd-release">打开发布页面</button>
+            </div>
+            <div class="upd-pref">
+                <label class="check">
+                    <input type="checkbox" id="upd-auto" ${autoUpdateEnabled() ? 'checked' : ''}/>
+                    <span>启动时自动检查并安装更新</span>
+                </label>
+            </div>
+
+            <div class="upd-section">
+                <div class="upd-section-title">更新日志</div>
+                <div class="rel-history">
+                    ${history.map((e, i) => `
+                        <details class="rel-entry" ${i === 0 ? 'open' : ''}>
+                            <summary><b class="mono">v${escapeHtml(e.version)}</b><span class="dim">${escapeHtml(e.date || '')}</span></summary>
+                            <div class="rel-notes">${formatReleaseNotes(e.notes || '')}</div>
+                        </details>`).join('') || '<div class="dim">暂无更新日志</div>'}
+                </div>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="btn" data-close>关闭</button>
+        </div>`;
+
+    const closeBtn = m.body.querySelector('[data-close]');
+    if (closeBtn) closeBtn.addEventListener('click', m.close);
+    const bind = (id: string, fn: () => void) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', fn);
+    };
+    bind('upd-apply', () => { void applyUpdate(false); });
+    bind('upd-check', () => { void openUpdateModal(); });
+    bind('upd-skip', () => {
+        localStorage.setItem(UPDATE_SKIP_KEY, info?.latest || '');
+        toast(`已忽略 v${info?.latest || ''}`, 'info');
+        m.close();
+    });
+    bind('upd-release', () => { void OpenURL(info?.url || 'https://github.com/dcrzsy/nettune/releases'); });
+    bind('upd-restart', () => { void restartApp(); });
+    const auto = document.getElementById('upd-auto') as HTMLInputElement | null;
+    if (auto) {
+        auto.addEventListener('change', () => {
+            setAutoUpdateEnabled(auto.checked);
+            toast(auto.checked ? '已开启自动更新' : '已关闭自动更新', 'info');
+        });
+    }
+}
+
+/* ============================================================
    自适应缩放（只根据窗口大小自动调整，不提供手动开关）
    目标：高分辨率屏 / 大窗口 / 投影演示下字号与元素不显得过小
    ============================================================ */
@@ -298,7 +534,7 @@ function buildShell() {
             <div class="ws">
                 <span class="ws-mark">${svg(IC.globe, '')}</span>
                 <span class="ws-name">NetTune</span>
-                <span class="ws-ver">1.0</span>
+                <button class="ws-ver" id="ws-ver" title="关于与更新">dev</button>
             </div>
             <nav class="nav" id="nav">
                 <div class="nav-cap">诊断</div>
@@ -362,6 +598,12 @@ function buildShell() {
         applyTheme(next);
         toast(`外观：${THEME_LABEL[next]}`, 'info');
     });
+
+    // 关于与更新：点击侧栏版本号
+    document.getElementById('ws-ver')?.addEventListener('click', () => openUpdateModal());
+
+    // 加载版本号，并在后台检查更新
+    void initVersionAndUpdate();
 
     // 自适应缩放：窗口大小变化时自动调整
     applyAutoZoom();

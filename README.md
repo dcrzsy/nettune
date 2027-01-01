@@ -204,6 +204,10 @@ nettune/
     └── build/bin/       # 构建产物
 ```
 
+## 版本规划
+
+版本号按「一组完整功能 / 一轮改进」统一发布，不为单个功能单独发版，所有功能都在同一个软件里。更新记录见 [CHANGELOG.md](CHANGELOG.md)，后续方向见 [ROADMAP.md](ROADMAP.md)。
+
 ## 参与开发
 
 欢迎贡献！开发环境、代码规范、提交约定、发布流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。

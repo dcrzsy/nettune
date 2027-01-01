@@ -5,7 +5,7 @@ WAILS ?= $(shell command -v wails 2>/dev/null || echo $(HOME)/go/bin/wails)
 VERSION ?= $(shell git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || echo dev)
 LDFLAGS := -s -w -X nettune/core.Version=$(VERSION)
 
-.PHONY: help fmt vet test lint lint-golangci build build-cli build-gui deb install run release clean typecheck
+.PHONY: help fmt vet test lint lint-golangci build build-cli build-gui deb install run promote release clean typecheck
 
 help: ## 显示可用命令
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -61,11 +61,19 @@ clean: ## 清理构建产物
 	rm -rf build dist
 	rm -rf gui/build/bin gui/frontend/dist
 
-release: ## 打新版本 tag 并推送触发自动发布（用法：make release VERSION=1.4.0）
-	@test -n "$(VERSION)" -a "$(VERSION)" != "dev" || (echo "请指定版本号：make release VERSION=1.4.0"; exit 1)
+promote: ## 把 CHANGELOG 的「未发布」内容定为新版本号（用法：make promote VERSION=1.1.0）
+	@test -n "$(VERSION)" -a "$(VERSION)" != "dev" -a "$(VERSION)" != "1.0.0" || (echo "请指定新版本号：make promote VERSION=1.1.0"; exit 1)
+	@test "$$(grep -c '^## 未发布' core/CHANGELOG.md)" = "1" || (echo "core/CHANGELOG.md 缺少「## 未发布」段落"; exit 1)
+	@date="$$(date +%F)"; \
+	 sed -i "s/^## 未发布$$/## 未发布\n\n（暂无）\n\n## $(VERSION) - $$date/" core/CHANGELOG.md
+	@echo "已在 core/CHANGELOG.md 中将「未发布」提升为 $(VERSION)，请编辑整理后提交"
+
+release: ## 打新版本 tag 并推送触发自动发布（用法：make release VERSION=1.1.0）
+	@test -n "$(VERSION)" -a "$(VERSION)" != "dev" || (echo "请指定版本号：make release VERSION=1.1.0"; exit 1)
 	@git diff --quiet || (echo "工作区有未提交改动"; exit 1)
 	@git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null && (echo "tag v$(VERSION) 已存在"; exit 1) || true
-	@grep -q "^## $(VERSION)" core/CHANGELOG.md || (echo "core/CHANGELOG.md 缺少 $(VERSION) 的更新条目"; exit 1)
+	@grep -q "^## $(VERSION) " core/CHANGELOG.md || (echo "core/CHANGELOG.md 缺少 $(VERSION) 的更新条目（先 make promote VERSION=$(VERSION) 并整理）"; exit 1)
+	@test "$$(grep -c '^## 未发布' core/CHANGELOG.md)" = "1" || (echo "core/CHANGELOG.md 需保留一行「## 未发布」占位"; exit 1)
 	git tag -a v$(VERSION) -m "NetTune v$(VERSION)"
 	git push origin main
 	git push origin v$(VERSION)

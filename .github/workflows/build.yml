@@ -22,6 +22,18 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # gui/main.go 用 go:embed 内嵌 frontend/dist，先构建前端，后续 go vet / lint / test 才能编译 gui
+      - name: Build frontend (for embed)
+        working-directory: gui/frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
       - name: Check gofmt
         run: |
           files=$(gofmt -l main.go core gui)
@@ -62,16 +74,6 @@ jobs:
           (cd core && go test -race -cover ./...)
           go test ./...
           (cd gui && go test ./...)
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Frontend typecheck
-        working-directory: gui/frontend
-        run: |
-          npm ci
-          npm run typecheck
 
   build:
     name: Build (linux/amd64)

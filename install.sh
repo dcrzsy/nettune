@@ -199,6 +199,30 @@ if [ "$EUID" -eq 0 ]; then
     rm -f /etc/sudoers.d/nettool
 fi
 
+# 图标（安装到 hicolor 主题）
+ICON_FOUND=""
+if [ -d "${SCRIPT_DIR}/packaging/icons" ]; then
+    for sz in 512 256 128 64 48 32; do
+        src_icon="${SCRIPT_DIR}/packaging/icons/nettune-${sz}.png"
+        [ -f "${src_icon}" ] || continue
+        if [ "$EUID" -eq 0 ]; then
+            dir="/usr/share/icons/hicolor/${sz}x${sz}/apps"
+        else
+            dir="${HOME}/.local/share/icons/hicolor/${sz}x${sz}/apps"
+        fi
+        mkdir -p "${dir}"
+        cp "${src_icon}" "${dir}/nettune.png"
+        ICON_FOUND="${dir}/nettune.png"
+    done
+fi
+if [ -n "${ICON_FOUND}" ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    if [ "$EUID" -eq 0 ]; then
+        gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    else
+        gtk-update-icon-cache -f -t "${HOME}/.local/share/icons/hicolor" >/dev/null 2>&1 || true
+    fi
+fi
+
 # 桌面启动项
 mkdir -p "${DESKTOP_DIR}"
 cat > "${DESKTOP_DIR}/nettune-gui.desktop" <<EOF
@@ -209,7 +233,7 @@ Exec=${WRAPPER}
 Type=Application
 Terminal=false
 Categories=Network;System;
-Icon=utilities-terminal
+Icon=nettune
 EOF
 
 # PolicyKit 策略（仅 system 安装）
@@ -223,7 +247,7 @@ if [ -n "${POLICY_DIR}" ]; then
 <policyconfig>
   <vendor>nettune</vendor>
   <vendor_url>https://github.com/</vendor_url>
-  <icon_name>utilities-terminal</icon_name>
+  <icon_name>nettune</icon_name>
   <action id="com.nettune.gui">
     <description>启动网络工具（需要管理员权限）</description>
     <message>网络工具需要管理员权限才能执行网络重置和 WiFi 连接等操作。</message>

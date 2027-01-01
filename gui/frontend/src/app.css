@@ -124,10 +124,10 @@ html { --ui-zoom: 1; }
     flex: none;
 }
 .ws-mark {
-    width: 20px; height: 20px; border-radius: var(--r-sm); flex: none;
-    background: var(--fg); display: grid; place-items: center;
+    width: 22px; height: 22px; border-radius: 6px; flex: none;
+    background: transparent; display: grid; place-items: center;
 }
-.ws-mark svg { width: 13px; height: 13px; stroke: var(--canvas); fill: none; stroke-width: 1.8; }
+.ws-mark svg { width: 22px; height: 22px; stroke: none; fill: none; display: block; }
 .ws-name { font-size: 13px; font-weight: 590; letter-spacing: -.01em; }
 .ws-ver {
     margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--fg-4);

@@ -61,6 +61,7 @@ const IC = {
     navTools: '<path d="M14.7 6.3a4 4 0 0 1 5 5L9 22l-5 1 1-5z"/>',
     navReset: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/>',
+    brand: '<defs><linearGradient id="ntg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6872E8"/><stop offset="1" stop-color="#2480A8"/></linearGradient></defs><rect x="1.5" y="1.5" width="21" height="21" rx="5.2" fill="url(#ntg)"/><rect x="4" y="4" width="16" height="16" rx="3.4" fill="#10131C" fill-opacity=".62"/><path d="M5.6 13.4h2.3l1.3-3.1 1.9 6.1 1.9-6.9 1.4 3.9h2.9" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.1" cy="18.1" r="1.25" fill="#8FF0C4"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
     moon: '<path d="M20.5 14.6A8.6 8.6 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z"/>',
@@ -710,7 +711,7 @@ function buildShell() {
     app.innerHTML = `
         <aside class="side">
             <div class="ws">
-                <span class="ws-mark">${svg(IC.globe, '')}</span>
+                <span class="ws-mark">${svg(IC.brand, '')}</span>
                 <span class="ws-name">NetTune</span>
                 <button class="ws-ver" id="ws-ver" title="关于与更新">dev</button>
             </div>

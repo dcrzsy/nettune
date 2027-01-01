@@ -43,6 +43,7 @@ mkdir -p "${ROOTFS}/DEBIAN"
 mkdir -p "${ROOTFS}/usr/bin"
 mkdir -p "${ROOTFS}/usr/lib/nettune"
 mkdir -p "${ROOTFS}/usr/share/applications"
+mkdir -p "${ROOTFS}/usr/share/icons/hicolor"
 mkdir -p "${ROOTFS}/usr/share/polkit-1/actions"
 mkdir -p "${ROOTFS}/usr/share/polkit-1/rules.d"
 mkdir -p "${ROOTFS}/usr/share/doc/nettune"
@@ -70,7 +71,7 @@ Exec=/usr/bin/nettune-gui
 Type=Application
 Terminal=false
 Categories=Network;System;
-Icon=utilities-terminal
+Icon=nettune
 EOF
 chmod 0644 "${ROOTFS}/usr/share/applications/nettune-gui.desktop"
 
@@ -82,7 +83,7 @@ cat > "${ROOTFS}/usr/share/polkit-1/actions/com.nettune.gui.policy" <<'EOF'
 <policyconfig>
   <vendor>nettune</vendor>
   <vendor_url>https://github.com/dcrzsy/nettune</vendor_url>
-  <icon_name>utilities-terminal</icon_name>
+  <icon_name>nettune</icon_name>
   <action id="com.nettune.gui">
     <description>启动网络工具（需要管理员权限）</description>
     <message>网络工具需要管理员权限才能执行网络重置和 WiFi 连接等操作。</message>
@@ -164,9 +165,12 @@ if [ -f /etc/sudoers.d/nettune ] && command -v visudo >/dev/null 2>&1; then
     visudo -cf /etc/sudoers.d/nettune >/dev/null 2>&1 || rm -f /etc/sudoers.d/nettune
 fi
 
-# 刷新 desktop 数据库与 polkit 规则
+# 刷新 desktop 数据库、图标缓存与 polkit 规则
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
 fi
 if command -v systemctl >/dev/null 2>&1; then
     systemctl try-reload-or-restart polkit >/dev/null 2>&1 || true
@@ -190,6 +194,18 @@ fi
 exit 0
 EOF
 chmod 0755 "${ROOTFS}/DEBIAN/postrm"
+
+# 图标文件
+if [ -d "${ROOT}/packaging/icons" ]; then
+    for sz in 512 256 128 64 48 32; do
+        src_icon="${ROOT}/packaging/icons/nettune-${sz}.png"
+        [ -f "${src_icon}" ] || continue
+        dir="${ROOTFS}/usr/share/icons/hicolor/${sz}x${sz}/apps"
+        mkdir -p "${dir}"
+        cp "${src_icon}" "${dir}/nettune.png"
+        chmod 0644 "${dir}/nettune.png"
+    done
+fi
 
 INSTALLED_SIZE="$(du -sk "${ROOTFS}" | awk '{print $1}')"
 cat > "${ROOTFS}/DEBIAN/control" <<EOF

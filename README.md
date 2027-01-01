@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="packaging/icons/nettune-256.png" width="128" alt="NetTune logo" />
+</p>
+
 # NetTune · 网络诊断与调优工具
 
 基于 **Go** 编写的高性能 Linux 网络诊断与调优工具，提供 **CLI** 和 **桌面 GUI** 两种形态。一次点击即可完成多层网络排查、WiFi 信道分析与一键优化、实时网速、局域网扫描等常用操作。

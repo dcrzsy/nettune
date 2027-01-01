@@ -119,12 +119,15 @@ cat > "${ROOTFS}/etc/sudoers.d/nettune" <<'EOF'
 EOF
 chmod 0440 "${ROOTFS}/etc/sudoers.d/nettune"
 
-install -m 0644 -L "${ROOT}/README.md" "${ROOTFS}/usr/share/doc/nettune/README.md"
+cp -L "${ROOT}/README.md" "${ROOTFS}/usr/share/doc/nettune/README.md"
+chmod 0644 "${ROOTFS}/usr/share/doc/nettune/README.md"
 if [ -f "${ROOT}/CHANGELOG.md" ]; then
-    install -m 0644 -L "${ROOT}/CHANGELOG.md" "${ROOTFS}/usr/share/doc/nettune/CHANGELOG.md"
+    cp -L "${ROOT}/CHANGELOG.md" "${ROOTFS}/usr/share/doc/nettune/CHANGELOG.md"
+    chmod 0644 "${ROOTFS}/usr/share/doc/nettune/CHANGELOG.md"
 fi
 if [ -f "${ROOT}/LICENSE" ]; then
-    install -m 0644 "${ROOT}/LICENSE" "${ROOTFS}/usr/share/doc/nettune/LICENSE"
+    cp -L "${ROOT}/LICENSE" "${ROOTFS}/usr/share/doc/nettune/LICENSE"
+    chmod 0644 "${ROOTFS}/usr/share/doc/nettune/LICENSE"
 fi
 cat > "${ROOTFS}/usr/share/doc/nettune/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/

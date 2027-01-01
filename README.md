@@ -135,6 +135,13 @@ sudo nettune deps --apply     # 自动安装缺失的必需依赖
 sudo nettune deps --apply --all  # 连同可选工具一起安装
 ```
 
+## 多语言
+
+界面与命令行支持简体中文 / English：
+
+- GUI 默认跟随系统语言，可在「关于与更新」弹窗中切换（跟随系统 / 中文 / English），即时生效；
+- 命令行用法按 `LANG` / `LC_ALL` 自动选择，也可用 `NETTUNE_LANG=en` 或 `NETTUNE_LANG=zh_CN` 强制指定。
+
 ## 更新日志与自动更新
 
 - 更新日志见 [CHANGELOG.md](CHANGELOG.md)（界面侧栏版本号 →「关于与更新」里也能看到完整日志）。

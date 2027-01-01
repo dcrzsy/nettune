@@ -1,5 +1,6 @@
 import './style.css';
 import './app.css';
+import { applyDocumentLang, langPref, localizeNode, setLangPref, startLocalizationObserver, type LangPref } from './i18n';
 
 import {
     IsRoot,
@@ -608,6 +609,16 @@ async function openUpdateModal(updateResult: any = null, errorMsg = '') {
             </div>
 
             <div class="upd-section">
+                <div class="upd-section-title">语言</div>
+                <div class="lang-row" id="lang-row">
+                    ${(['auto', 'zh', 'en'] as LangPref[]).map((p) => `
+                        <button class="chip lang-chip ${langPref() === p ? 'active' : ''}" data-lang="${p}">
+                            ${p === 'auto' ? '跟随系统' : p === 'zh' ? '中文' : 'English'}
+                        </button>`).join('')}
+                </div>
+            </div>
+
+            <div class="upd-section">
                 <div class="upd-section-title">更新日志</div>
                 <div class="rel-history">
                     ${history.map((e, i) => `
@@ -652,6 +663,11 @@ async function openUpdateModal(updateResult: any = null, errorMsg = '') {
             toast(auto.checked ? '已开启自动更新' : '已关闭自动更新', 'info');
         });
     }
+    m.body.querySelectorAll<HTMLButtonElement>('.lang-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            setLangPref(chip.dataset.lang as LangPref);
+        });
+    });
 }
 
 /* ============================================================
@@ -3859,9 +3875,13 @@ function renderText(body: HTMLElement, title: string, text: string) {
 /* ============================================================
    启动
    ============================================================ */
+applyDocumentLang();
 initTheme();
 
 buildShell();
+const appRoot = document.getElementById('app') as HTMLElement;
+startLocalizationObserver(appRoot);
+localizeNode(appRoot);
 // buildShell 生成顶栏按钮后，同步一次主题图标与文字
 applyTheme(themePref);
 go('wifi');

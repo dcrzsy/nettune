@@ -202,7 +202,28 @@ func main() {
 	}
 }
 
+// cliLang 返回命令行语言：NETTUNE_LANG=en 或系统 LANG 为英文时用英文
+func cliLang() string {
+	if v := strings.ToLower(os.Getenv("NETTUNE_LANG")); v != "" {
+		if strings.HasPrefix(v, "zh") { return "zh" }
+		if strings.HasPrefix(v, "en") { return "en" }
+	}
+	if l := strings.ToLower(os.Getenv("LC_ALL")); l != "" {
+		if strings.HasPrefix(l, "zh") { return "zh" }
+		if strings.HasPrefix(l, "en") { return "en" }
+	}
+	if l := strings.ToLower(os.Getenv("LANG")); l != "" {
+		if strings.HasPrefix(l, "zh") { return "zh" }
+		if strings.HasPrefix(l, "en") { return "en" }
+	}
+	return "en"
+}
+
 func printUsage() {
+	if cliLang() == "en" {
+		printUsageEN()
+		return
+	}
 	fmt.Println(`用法: nettune <子命令> [选项]
 
 信息/诊断:
@@ -254,6 +275,64 @@ reset/wifi-connect/wifi-disconnect 选项:
   nettune check
   nettune wifi-current
   nettune wifi-password MyHomeWiFi
+  nettune port-scan 192.168.1.1 --ports 22,80,443
+  sudo nettune reset --apply --backup
+  sudo nettune reset-iface eth0 --apply`)
+}
+
+
+func printUsageEN() {
+	fmt.Println(`Usage: nettune <command> [options]
+
+Info / diagnostics:
+  info              Show network interfaces, IPs, gateway, DNS, public IP
+  check             Run layered connectivity diagnostics
+  ip-detail         Show public IP details
+
+Network reset:
+  reset             Repair network (preview by default, --apply to run)
+  flush-dns         Flush DNS cache
+  renew-dhcp        Release and renew DHCP lease
+  restart-net       Restart network manager service
+  reset-iface       Restart a network interface
+  reset-routes      Reset routing table
+
+WiFi:
+  wifi-list         List saved WiFi networks
+  wifi-password     Show password of a saved WiFi
+  wifi-passwords    Show all locally saved WiFi passwords
+  wifi-scan         Scan nearby WiFi networks
+  wifi-current      Show current WiFi connection
+  wifi-connect      Connect to WiFi (--apply to run, --password for the key)
+  wifi-disconnect   Disconnect WiFi
+  wifi-analysis     Analyse channel usage / bandwidth (20/40/80MHz) with advice
+  wifi-optimize     One-click optimize (switch to 5G / wider AP / best BSSID / power save)
+  wifi-priority     Show/set auto-connect priority of saved WiFi
+                    e.g. nettune wifi-priority "Home-5G" 20 / nettune wifi-priority "Home-5G" off
+
+Environment:
+  deps              Check runtime dependencies (--apply to install, --all includes optional tools)
+
+Update:
+  version           Show current version
+  changelog         Show changelog
+  update            Check for new version (--apply downloads and installs)
+
+Tools:
+  speedtest         Download speed test
+  ports             Show local listening ports
+  port-scan         Port scan (default common ports, --ports to specify)
+  trace             Traceroute
+  whois             Whois lookup
+
+Options for reset/wifi-connect/wifi-disconnect:
+  --apply           Really execute the command (requires root)
+
+Examples:
+  nettune info
+  nettune check
+  nettune wifi-current
+  nettune wifi-password HomeWiFi
   nettune port-scan 192.168.1.1 --ports 22,80,443
   sudo nettune reset --apply --backup
   sudo nettune reset-iface eth0 --apply`)

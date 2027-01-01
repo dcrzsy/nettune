@@ -1,0 +1,21 @@
+# 构建产物与依赖
+/gui/build/bin/
+/gui/frontend/dist/
+/gui/frontend/node_modules/
+/tools/
+.tools/
+__pycache__/
+*.pyc
+
+# 二进制与本地产物
+/nettune
+/gui/nettune-gui
+*.bak
+*.bak.*
+*.old-*
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+*.swp

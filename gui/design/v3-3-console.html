@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<title>③ Console · 等宽控制台（btop / Charm 式）</title>
+<style>
+/* ============================================================
+   设计依据
+   · 等宽为主字体：对齐本身就是排版（btop / k9s / Charm）
+   · 亮度分层：标签 dim、数值 bright、单位更 dim
+   · 饱和色只用于状态字符，且只用三种
+   · 密度优先：行高 32px，一屏看全
+   ============================================================ */
+:root{
+  --mono:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace;
+  --sans:"Inter","Microsoft YaHei","WenQuanYi Micro Hei",system-ui,sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#0A0C0B;
+  --bar:#101413;
+  --panel:#0E1110;
+  --line:#1C2220;
+  --line-2:#161C1A;
+  --fg:#DDE4E0;
+  --fg-2:#8B9691;
+  --fg-3:#5A6560;
+  --fg-4:#3B4441;
+  --sel:#161D1B;
+  --green:#5FD08A; --amber:#E0A83C; --red:#D9675F; --cyan:#57B7C7;
+  --btn:#1B2320;
+}
+html[data-theme="light"]{
+  --bg:#F7F7F3;
+  --bar:#EFEFE9;
+  --panel:#FFFFFF;
+  --line:#DCDCD4;
+  --line-2:#EAEAE4;
+  --fg:#1A1D1B;
+  --fg-2:#5C625E;
+  --fg-3:#8B918D;
+  --fg-4:#B4B9B5;
+  --sel:#E8E8E2;
+  --green:#227A47; --amber:#8A6212; --red:#B33B33; --cyan:#1D6D7A;
+  --btn:#E6E6E0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--fg);
+  font-family:var(--mono);font-size:12.5px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
+  transition:background-color .3s,color .3s;
+}
+#app{display:flex;flex-direction:column;height:100vh}
+
+/* ---------- 顶栏：一行文字，像 tmux 状态行 ---------- */
+.bar{
+  height:34px;flex:none;display:flex;align-items:center;gap:0;padding:0 12px;
+  background:var(--bar);border-bottom:1px solid var(--line);
+  font-size:11.5px;letter-spacing:.02em;
+  transition:background-color .3s,border-color .3s;
+}
+.bar-brand{color:var(--fg);font-weight:700;letter-spacing:.06em;margin-right:14px}
+.bar-sep{width:1px;height:14px;background:var(--line);margin:0 12px}
+.tabs{display:flex;gap:2px}
+.tab{
+  border:0;background:none;font-family:inherit;font-size:11.5px;color:var(--fg-3);
+  padding:3px 9px;cursor:pointer;letter-spacing:.02em;border-radius:3px;
+  transition:background .13s,color .13s;
+}
+.tab:hover{color:var(--fg-2);background:var(--line-2)}
+.tab[aria-current="page"]{background:var(--fg);color:var(--bg);font-weight:700}
+.tab .k{opacity:.55;margin-right:5px}
+
+.bar-right{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--fg-3)}
+.bar-right .kv{display:flex;gap:6px}
+.bar-right .kv b{color:var(--fg-2);font-weight:500}
+.iconbtn{
+  width:22px;height:22px;border:1px solid var(--line);background:transparent;
+  color:var(--fg-3);display:grid;place-items:center;cursor:pointer;border-radius:3px;
+  transition:background .13s,color .13s,border-color .13s;
+}
+.iconbtn:hover{background:var(--line);color:var(--fg)}
+.iconbtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+#theme .moon{display:none}
+html[data-theme="dark"] #theme .sun{display:none}
+html[data-theme="dark"] #theme .moon{display:block}
+
+/* ---------- 内容 ---------- */
+.content{flex:1;overflow:auto;padding:18px 20px 40px}
+.content::-webkit-scrollbar{width:10px}
+.content::-webkit-scrollbar-thumb{background:var(--line);border:3px solid var(--bg)}
+
+/* 块标题：`─ 接口 ────────` */
+.hd{
+  display:flex;align-items:center;gap:8px;margin:20px 0 2px;font-size:11px;
+  color:var(--fg-3);letter-spacing:.04em;
+}
+.hd:first-child{margin-top:0}
+.hd .n{color:var(--fg-4)}
+.hd::before{content:"──";color:var(--fg-4);letter-spacing:-.1em}
+.hd::after{content:"";flex:1;height:1px;background:var(--line)}
+.hd .act{margin-left:0;color:var(--fg-3);cursor:pointer;background:none;border:0;
+  font-family:inherit;font-size:11px;padding:0}
+.hd .act:hover{color:var(--fg)}
+
+/* 摘要块 */
+.sum{
+  margin-top:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);
+  display:flex;align-items:baseline;gap:22px;flex-wrap:wrap;
+  transition:background-color .3s,border-color .3s;
+}
+.sum .lead{color:var(--fg);font-weight:700}
+.sum .lead::before{content:"●";color:var(--green);margin-right:7px;font-size:10px}
+.sum .sub{color:var(--fg-3)}
+.sum .sp{margin-left:auto;display:flex;gap:22px}
+.sum .sp div{color:var(--fg-3)}
+.sum .sp b{color:var(--fg);font-weight:500}
+
+/* 行：等宽对齐靠 grid 固定列宽 */
+.rows{margin-top:2px}
+.r{
+  display:grid;align-items:center;gap:0 14px;height:32px;padding:0 12px;
+  border-bottom:1px solid var(--line-2);
+  transition:background .1s;
+}
+.r:hover{background:var(--sel)}
+.r.head{
+  height:26px;color:var(--fg-4);font-size:11px;letter-spacing:.04em;
+  border-bottom:1px solid var(--line);
+}
+.r.head:hover{background:none}
+
+.c1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt{text-align:right}
+
+/* 值 */
+.dim{color:var(--fg-3)}
+.val{color:var(--fg)}
+.val-2{color:var(--fg-2)}
+.u{color:var(--fg-4);font-size:11px;margin-left:3px}
+
+/* 状态：等宽图标字符，只有三种色 */
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:8px;
+  vertical-align:1px}
+.d-up{background:var(--green)}
+.d-warn{background:var(--amber)}
+.d-down{background:var(--fg-4)}
+.s-up{color:var(--green);font-size:11px}
+.s-warn{color:var(--amber);font-size:11px}
+.s-down{color:var(--fg-4);font-size:11px}
+
+/* 表 */
+table{width:100%;border-collapse:collapse;margin-top:2px}
+th{
+  text-align:left;height:26px;padding:0 12px;font-size:11px;font-weight:400;
+  color:var(--fg-4);letter-spacing:.04em;border-bottom:1px solid var(--line);
+}
+td{height:32px;padding:0 12px;border-bottom:1px solid var(--line-2);color:var(--fg-2)}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .1s}
+tbody tr:hover{background:var(--sel)}
+td.rt{text-align:right}
+td.strong{color:var(--fg)}
+
+/* 指标行 */
+.mtr{margin-top:12px;display:flex;border:1px solid var(--line);background:var(--panel);
+  transition:background-color .3s,border-color .3s}
+.mtr > div{flex:1;padding:10px 12px;border-right:1px solid var(--line)}
+.mtr > div:last-child{border-right:0}
+.mtr dt{font-size:11px;color:var(--fg-4);letter-spacing:.04em}
+.mtr dd{font-size:16px;color:var(--fg);margin-top:4px;font-weight:500}
+
+/* 进度条（等宽字符感） */
+.barline{display:flex;align-items:center;gap:10px;margin-top:12px}
+.barline .lbl{width:56px;color:var(--fg-3);font-size:11.5px}
+.barline .track{
+  flex:1;height:6px;background:var(--line-2);position:relative;overflow:hidden;
+}
+.barline .fill{
+  position:absolute;left:0;top:0;bottom:0;width:0;background:var(--green);
+  transition:width .8s cubic-bezier(.22,1,.36,1);
+}
+.barline .fill.amber{background:var(--amber)}
+.barline .n{width:72px;text-align:right;color:var(--fg-2);font-size:11.5px}
+
+/* 空状态：等宽提示 */
+.blank{
+  margin-top:12px;padding:22px 12px;border:1px dashed var(--line);
+  color:var(--fg-3);text-align:center;font-size:12px;line-height:1.9;
+}
+.blank b{color:var(--fg-2);display:block}
+.blank button{margin-top:10px}
+
+.btn{
+  height:24px;padding:0 10px;border:1px solid var(--line);background:transparent;
+  color:var(--fg-2);font-family:inherit;font-size:11.5px;cursor:pointer;border-radius:3px;
+  transition:background .13s,color .13s,border-color .13s;
+}
+.btn:hover{background:var(--line);color:var(--fg)}
+.btn-solid{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+.btn-solid:hover{background:var(--fg);opacity:.85;color:var(--bg)}
+
+/* 提示块 */
+.note{
+  margin-top:12px;padding:9px 12px;border-left:2px solid var(--amber);
+  background:var(--panel);color:var(--fg-2);font-size:12px;
+  transition:background-color .3s;
+}
+.note b{color:var(--amber)}
+
+/* 动效：终端式逐行出现 */
+@keyframes ln{from{opacity:0;transform:translateX(-3px)}to{opacity:1;transform:none}}
+.content > *{animation:ln .22s cubic-bezier(.2,.7,.3,1) both}
+.content > *:nth-child(1){animation-delay:0s}
+.content > *:nth-child(2){animation-delay:.02s}
+.content > *:nth-child(3){animation-delay:.04s}
+.content > *:nth-child(4){animation-delay:.06s}
+.content > *:nth-child(5){animation-delay:.08s}
+.content > *:nth-child(6){animation-delay:.10s}
+.content > *:nth-child(7){animation-delay:.12s}
+.r, tr{animation:ln .2s cubic-bezier(.2,.7,.3,1) both}
+.r:nth-child(1), tbody tr:nth-child(1){animation-delay:.01s}
+.r:nth-child(2), tbody tr:nth-child(2){animation-delay:.035s}
+.r:nth-child(3), tbody tr:nth-child(3){animation-delay:.06s}
+.r:nth-child(4), tbody tr:nth-child(4){animation-delay:.085s}
+.r:nth-child(5), tbody tr:nth-child(5){animation-delay:.11s}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <span class="bar-brand">nettune</span>
+    <span class="bar-sep"></span>
+    <nav class="tabs" id="tabs">
+      <button class="tab" data-page="info" aria-current="page"><span class="k">1</span>info</button>
+      <button class="tab" data-page="check"><span class="k">2</span>check</button>
+      <button class="tab" data-page="wifi"><span class="k">3</span>wifi</button>
+      <button class="tab" data-page="tools"><span class="k">4</span>tools</button>
+      <button class="tab" data-page="reset"><span class="k">5</span>reset</button>
+    </nav>
+    <div class="bar-right">
+      <span class="kv">ifaces <b>3/4</b></span>
+      <span class="kv">rtt <b>41ms</b></span>
+      <span class="kv">dns <b>14ms</b></span>
+      <span class="kv">loss <b>0%</b></span>
+      <button class="iconbtn" id="theme" title="切换主题">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+        <svg class="moon" viewBox="0 0 24 24"><path d="M20.5 14.6A8.6 8.6 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="content" id="content"></div>
+</div>
+
+<script>
+const IF = [
+  ['wlp0s20f3','192.168.110.68/24','WiFi · wireless','UP','up','1.9 ms'],
+  ['tun0','192.168.254.4/24','OpenVPN tunnel','UP','up','41 ms'],
+  ['utun7','2.0.0.1/24','aTrust tunnel','IDLE','warn','—'],
+  ['enp8s0','—','ethernet','DOWN','down','—'],
+];
+const RT = [
+  ['default','192.168.110.1','wlp0s20f3','600'],
+  ['10.10.100.69','192.168.254.1','tun0','—'],
+  ['192.168.200.0/24','192.168.254.1','tun0','—'],
+  ['192.168.110.0/24','—','wlp0s20f3','600'],
+];
+
+const P = {
+  info(){ return `
+    <div class="hd"><span>网络信息</span><span class="n">4 ifaces · 1 default route</span>
+      <button class="act" id="rf">[refresh]</button></div>
+
+    <div class="sum">
+      <span class="lead">网络正常</span>
+      <span class="sub">default via wlp0s20f3 · 无冲突路由</span>
+      <span class="sp">
+        <div>dns <b>14ms</b></div>
+        <div>loss <b>0%</b></div>
+        <div>updated <b>15:42:07</b></div>
+      </span>
+    </div>
+
+    <div class="hd"><span>接口</span><span class="n">${IF.length}</span></div>
+    <div class="rows">
+      <div class="r head" style="grid-template-columns:150px minmax(0,1fr) 160px 64px 70px">
+        <span>iface</span><span>address</span><span>type</span><span>state</span><span class="rt">rtt</span>
+      </div>
+      ${IF.map(([n,ip,k,s,cls,rtt])=>`
+        <div class="r" style="grid-template-columns:150px minmax(0,1fr) 160px 64px 70px">
+          <span class="c1 val"><i class="dot d-${cls}"></i>${n}</span>
+          <span class="c1 val-2">${ip}</span>
+          <span class="c1 dim">${k}</span>
+          <span class="s-${cls}">${s}</span>
+          <span class="rt val-2">${rtt}</span>
+        </div>`).join('')}
+    </div>
+
+    <div class="hd"><span>链路</span><span class="n">live</span></div>
+    <div class="barline"><span class="lbl">latency</span>
+      <span class="track"><span class="fill" data-w="22"></span></span>
+      <span class="n">41 ms</span></div>
+    <div class="barline"><span class="lbl">jitter</span>
+      <span class="track"><span class="fill amber" data-w="58"></span></span>
+      <span class="n">30 ms</span></div>
+    <div class="barline"><span class="lbl">loss</span>
+      <span class="track"><span class="fill" data-w="1"></span></span>
+      <span class="n">0 %</span></div>
+
+    <div class="hd"><span>路由</span><span class="n">${RT.length}</span></div>
+    <table>
+      <thead><tr>
+        <th style="width:32%">destination</th><th style="width:26%">gateway</th>
+        <th>device</th><th class="rt" style="width:70px">metric</th>
+      </tr></thead>
+      <tbody>
+      ${RT.map(r=>`<tr>
+        <td class="strong">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td>
+        <td class="rt">${r[3]}</td>
+      </tr>`).join('')}
+      </tbody>
+    </table>
+
+    <div class="hd"><span>dns</span><span class="n">3 servers</span></div>
+    <div class="rows">
+      ${[['114.114.114.114','system','14 ms'],['202.106.46.151','fallback','22 ms'],
+         ['202.106.195.68','fallback','31 ms']]
+        .map(([ip,t,ms])=>`
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 120px 70px">
+          <span class="c1 val-2">${ip}</span>
+          <span class="c1 dim">${t}</span>
+          <span class="rt val-2">${ms}</span>
+        </div>`).join('')}
+    </div>
+  `},
+
+  check(){ return `
+    <div class="hd"><span>连通诊断</span><span class="n">4 probes</span></div>
+    <div class="sum">
+      <span class="lead">全部通过 4/4</span>
+      <span class="sub">dns · gateway · internet · http</span>
+      <span class="sp"><div>avg <b>16ms</b></div><div>max <b>162ms</b></div></span>
+    </div>
+
+    <div class="mtr">
+      <div><dt>DNS</dt><dd>14<span class="u">ms</span></dd></div>
+      <div><dt>gateway</dt><dd>1.9<span class="u">ms</span></dd></div>
+      <div><dt>internet</dt><dd>17<span class="u">ms</span></dd></div>
+      <div><dt>http</dt><dd>162<span class="u">ms</span></dd></div>
+    </div>
+
+    <div class="hd"><span>逐项</span><span class="n">4</span></div>
+    <div class="rows">
+      <div class="r head" style="grid-template-columns:58px 120px minmax(0,1fr) 70px">
+        <span>result</span><span>probe</span><span>detail</span><span class="rt">time</span>
+      </div>
+      ${[['DNS 解析','www.baidu.com → 110.242.69.21','14 ms'],
+         ['网关 Ping','192.168.110.1','1.9 ms'],
+         ['外网 Ping','223.5.5.5','17 ms'],
+         ['HTTP 访问','http://www.baidu.com → 200','162 ms']]
+        .map(([n,d,t])=>`
+        <div class="r" style="grid-template-columns:58px 120px minmax(0,1fr) 70px">
+          <span class="s-up">PASS</span>
+          <span class="c1 val">${n}</span>
+          <span class="c1 dim">${d}</span>
+          <span class="rt val-2">${t}</span>
+        </div>`).join('')}
+    </div>
+  `},
+
+  wifi(){ return `
+    <div class="hd"><span>wifi</span><span class="n">wlp0s20f3</span></div>
+    <div class="sum">
+      <span class="lead">CNBG-Office</span>
+      <span class="sub">WPA2 · 5 GHz · 802.11ac</span>
+      <span class="sp"><div>signal <b>-58 dBm</b></div><div>rate <b>866 Mbps</b></div></span>
+    </div>
+
+    <div class="hd"><span>附近网络</span><span class="n">4</span></div>
+    <div class="rows">
+      <div class="r head" style="grid-template-columns:minmax(0,1fr) 140px 70px">
+        <span>ssid</span><span>security</span><span class="rt">signal</span>
+      </div>
+      ${[['CNBG-Office','WPA2 · 5 GHz','-58','up'],
+         ['CNBG-Guest','开放','-71','warn'],
+         ['TP-LINK_5F2A','WPA2','-78','warn'],
+         ['ChinaNet-2.4G','WPA','-85','down']]
+        .map(([n,s,d,cls])=>`
+        <div class="r" style="grid-template-columns:minmax(0,1fr) 140px 70px">
+          <span class="c1 val"><i class="dot d-${cls}"></i>${n}</span>
+          <span class="c1 dim">${s}</span>
+          <span class="rt val-2">${d} dBm</span>
+        </div>`).join('')}
+    </div>
+
+    <div class="hd"><span>已保存</span><span class="n">0</span></div>
+    <div class="blank">
+      <b>没有已保存的 wifi</b>
+      连接到网络后会自动保存凭据。<br>
+      <button class="btn">scan nearby</button>
+    </div>
+  `},
+
+  tools(){ return `
+    <div class="hd"><span>小工具</span><span class="n">6 commands</span></div>
+    <div class="rows">
+      ${[['speedtest','下载测速','measure egress bandwidth'],
+         ['portscan','端口扫描','scan open ports on target'],
+         ['traceroute','路由追踪','trace packet path'],
+         ['whois','Whois 查询','query domain registration'],
+         ['ports','本机端口','list local listening ports'],
+         ['reset','网络重置','flush dns · renew dhcp']]
+        .map(([cmd,n,d])=>`
+        <div class="r" style="grid-template-columns:130px minmax(0,1fr) auto">
+          <span class="c1 val">${cmd}</span>
+          <span class="c1"><span class="val-2">${n}</span>
+            <span class="dim" style="margin-left:12px">${d}</span></span>
+          <span class="dim">run →</span>
+        </div>`).join('')}
+    </div>
+  `},
+
+  reset(){ return `
+    <div class="hd"><span>网络重置</span><span class="n">4 actions</span></div>
+    <div class="note"><b>注意</b> — 重置会短暂中断网络连接，默认只预览。建议先备份 /etc/resolv.conf</div>
+
+    <div class="rows" style="margin-top:14px">
+      ${[['flush-dns','刷新 DNS 缓存','clear systemd-resolved cache'],
+         ['renew-dhcp','续期 DHCP 租约','request new lease from gateway'],
+         ['restart-nm','重启 NetworkManager','reload network manager config'],
+         ['reset-routes','重置路由表','remove manual routes']]
+        .map(([cmd,n,d])=>`
+        <div class="r" style="grid-template-columns:150px minmax(0,1fr) auto auto;gap:6px 12px">
+          <span class="c1 val">${cmd}</span>
+          <span class="c1"><span class="val-2">${n}</span>
+            <span class="dim" style="margin-left:12px">${d}</span></span>
+          <button class="btn">预览</button>
+          <button class="btn" style="color:var(--red);border-color:var(--line)">执行</button>
+        </div>`).join('')}
+    </div>
+  `},
+};
+
+const content = document.getElementById('content');
+const tabs = [...document.querySelectorAll('.tab')];
+
+function render(p){
+  content.innerHTML = P[p]();
+  // 进度条从 0 增长
+  requestAnimationFrame(()=>{
+    content.querySelectorAll('.fill[data-w]').forEach(el=>{
+      el.style.width = el.dataset.w + '%';
+    });
+  });
+}
+tabs.forEach(b=>b.addEventListener('click',()=>{
+  tabs.forEach(x=>x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current','page');
+  render(b.dataset.page);
+}));
+
+// 刷新 → 骨架
+document.addEventListener('click', e=>{
+  if(e.target.id !== 'rf') return;
+  const prev = content.innerHTML;
+  content.innerHTML = `<div class="hd"><span>读取中</span><span class="n">reading system state…</span></div>
+    <div class="sum"><span class="lead">正在读取</span><span class="sub">请稍候</span></div>
+    <div class="rows">
+      ${Array.from({length:5}).map(()=>`
+        <div class="r" style="grid-template-columns:150px minmax(0,1fr) 160px">
+          <span class="dim">……</span><span class="dim">……</span><span class="dim">……</span>
+        </div>`).join('')}
+    </div>`;
+  setTimeout(()=>{ content.innerHTML = prev; }, 700);
+});
+
+const themeBtn = document.getElementById('theme');
+themeBtn.addEventListener('click',()=>{
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('console-theme', next);
+});
+document.documentElement.dataset.theme =
+  localStorage.getItem('console-theme') ||
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+render('info');
+</script>
+</body>
+</html>

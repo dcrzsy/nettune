@@ -1,0 +1,53 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cli:
+    name: CLI (linux/amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build CLI
+        run: go build -o dist/nettune .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nettune-linux-amd64
+          path: dist/nettune
+
+  gui:
+    name: GUI (linux/amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gui/go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+      - name: Install webkit2gtk & build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+      - name: Build GUI
+        working-directory: gui
+        run: |
+          export PATH="$HOME/go/bin:$PATH"
+          wails build -tags webkit2_41
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nettune-gui-linux-amd64
+          path: gui/build/bin/nettune-gui

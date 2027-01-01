@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<title>② Paper · 瑞士编辑排版（Vercel / Stripe 式）</title>
+<style>
+/* ============================================================
+   设计依据
+   · 不用「盒子」表达层次：全靠 1px 横线与留白（Vercel / Stripe）
+   · 极强的字阶对比：34px display → 10px 大写标签
+   · 数字右对齐 + tabular figures（数据表规范）
+   · 全系统零圆角 / 零阴影，唯一强调 = 黑色实心按钮
+   ============================================================ */
+:root{
+  --sans:"Inter","Inter Display","Microsoft YaHei","WenQuanYi Micro Hei",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+html[data-theme="light"]{
+  --bg:#FFFFFF;
+  --panel:#FCFCFC;
+  --fg:#0A0A0A;
+  --fg-2:#5C5C5C;
+  --fg-3:#8F8F8F;
+  --fg-4:#B8B8B8;
+  --rule:#E6E6E6;
+  --rule-2:#F0F0F0;
+  --btn:#0A0A0A; --btn-fg:#FFFFFF;
+  --hover:rgba(0,0,0,.022);
+  --ok:#157F3D; --warn:#9A6B00; --bad:#C0332E;
+}
+html[data-theme="dark"]{
+  --bg:#0C0C0C;
+  --panel:#111111;
+  --fg:#EDEDED;
+  --fg-2:#A0A0A0;
+  --fg-3:#707070;
+  --fg-4:#4A4A4A;
+  --rule:rgba(255,255,255,.11);
+  --rule-2:rgba(255,255,255,.06);
+  --btn:#EDEDED; --btn-fg:#0A0A0A;
+  --hover:rgba(255,255,255,.03);
+  --ok:#3FA968; --warn:#D9A22E; --bad:#E0625C;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--fg);font-family:var(--sans);
+  font-size:14px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;font-synthesis:none;
+  font-feature-settings:"cv08","cv11";
+  transition:background-color .3s,color .3s;
+}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.caps{
+  font-size:10px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--fg-3);
+}
+svg{display:block}
+.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+#app{display:flex;height:100vh}
+
+/* ---------- 左侧目录（无边框，靠留白分隔 —— 目录感） ---------- */
+.toc{
+  width:200px;flex:none;padding:28px 0 0 32px;display:flex;flex-direction:column;
+}
+.brand{display:flex;align-items:center;gap:9px;margin-bottom:34px}
+.brand-mark{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--fg);
+  display:grid;place-items:center}
+.brand-mark svg{width:11px;height:11px;stroke:var(--fg);fill:none;stroke-width:1.6}
+.brand-name{font-size:13.5px;font-weight:590;letter-spacing:-.01em}
+
+.toc-list{display:flex;flex-direction:column;gap:0;margin-left:-32px}
+.toc-item{
+  position:relative;display:flex;align-items:baseline;gap:12px;
+  padding:7px 32px 7px 32px;border:0;background:none;font-family:inherit;
+  color:var(--fg-3);font-size:13.5px;text-align:left;cursor:pointer;
+  transition:color .15s,background .15s;
+}
+.toc-item .n{font-family:var(--mono);font-size:10px;color:var(--fg-4);width:14px;
+  font-variant-numeric:tabular-nums}
+.toc-item:hover{color:var(--fg-2);background:var(--hover)}
+.toc-item[aria-current="page"]{color:var(--fg);font-weight:590}
+.toc-item[aria-current="page"] .n{color:var(--fg)}
+/* 激活标记：极细竖线，贴着左边 */
+.toc-item[aria-current="page"]::before{
+  content:"";position:absolute;left:0;top:6px;bottom:6px;width:1px;background:var(--fg);
+}
+
+.toc-foot{margin-top:auto;padding:0 0 26px 0;font-family:var(--mono);font-size:10.5px;
+  color:var(--fg-4);letter-spacing:.02em;line-height:1.7}
+.toc-foot b{color:var(--fg-2);font-weight:500}
+
+/* ---------- 主区 ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+
+.bar{
+  display:flex;align-items:center;gap:12px;padding:22px 40px 0;flex:none;
+}
+.bar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+
+.tbtn{
+  height:30px;padding:0 13px;border-radius:0;border:1px solid var(--rule);
+  background:transparent;color:var(--fg);font-family:inherit;font-size:12.5px;
+  font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.tbtn:hover{background:var(--hover);border-color:var(--fg-4)}
+.tbtn .ico{width:14px;height:14px}
+.tbtn-solid{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
+.tbtn-solid:hover{background:var(--btn);opacity:.86;border-color:var(--btn)}
+
+.ibtn{
+  width:30px;height:30px;border:1px solid var(--rule);background:transparent;
+  color:var(--fg-2);display:grid;place-items:center;cursor:pointer;
+  transition:background .15s,color .15s,border-color .15s;
+}
+.ibtn:hover{background:var(--hover);color:var(--fg);border-color:var(--fg-4)}
+.ibtn .ico{width:15px;height:15px}
+#theme .moon{display:none}
+html[data-theme="dark"] #theme .sun{display:none}
+html[data-theme="dark"] #theme .moon{display:block}
+
+.content{flex:1;overflow:auto;padding:0 40px 80px}
+.content::-webkit-scrollbar{width:10px}
+.content::-webkit-scrollbar-thumb{background:var(--rule);border:3px solid var(--bg)}
+
+.wrap{max-width:840px}
+
+/* ---------- 巨型 display 标题 ---------- */
+.hero{padding:22px 0 26px;border-bottom:1px solid var(--rule)}
+.hero h1{
+  font-family:"Inter Display","Inter",system-ui,sans-serif;
+  font-size:38px;font-weight:600;letter-spacing:-.035em;line-height:1.02;
+}
+.hero p{font-size:14px;color:var(--fg-2);margin-top:12px;max-width:52ch}
+.hero-meta{
+  display:flex;gap:26px;margin-top:20px;padding-top:18px;border-top:1px solid var(--rule-2);
+}
+.hm dt{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--fg-3);
+  font-weight:500}
+.hm dd{font-family:var(--mono);font-size:20px;letter-spacing:-.03em;margin-top:7px;
+  font-variant-numeric:tabular-nums}
+.hm dd small{font-size:11px;color:var(--fg-3);letter-spacing:0}
+
+/* ---------- 区块：横线 + 留白，没有盒子 ---------- */
+.block{padding:30px 0;border-bottom:1px solid var(--rule)}
+.block-head{display:flex;align-items:baseline;gap:12px;margin-bottom:4px}
+.block-head h2{font-size:15px;font-weight:590;letter-spacing:-.01em}
+.block-head .cnt{font-family:var(--mono);font-size:11px;color:var(--fg-4);
+  font-variant-numeric:tabular-nums}
+.block-head .act{margin-left:auto;font-size:12.5px;color:var(--fg-3);cursor:pointer;
+  background:none;border:0;font-family:inherit;transition:color .15s}
+.block-head .act:hover{color:var(--fg)}
+
+/* ---------- 列表行：只用横线 ---------- */
+.list{margin-top:14px}
+.lrow{
+  display:grid;align-items:baseline;gap:16px;padding:13px 0;
+  border-bottom:1px solid var(--rule-2);transition:background .13s;
+}
+.lrow:last-child{border-bottom:0}
+.lrow:not(.lhead):hover{background:var(--hover)}
+.lhead{
+  padding:0 0 9px;border-bottom:1px solid var(--rule);
+  font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--fg-3);font-weight:500;
+}
+.i-name{font-family:var(--mono);font-size:13px;letter-spacing:-.01em}
+.i-ip{font-family:var(--mono);font-size:13px;color:var(--fg-2);font-variant-numeric:tabular-nums}
+.i-ip small{color:var(--fg-4);font-size:11px}
+.i-kind{font-size:13px;color:var(--fg-3)}
+.i-val{font-family:var(--mono);font-size:13px;text-align:right;color:var(--fg-2);
+  font-variant-numeric:tabular-nums}
+
+/* 状态：只用一个小字符，不做彩色药丸 */
+.st{font-family:var(--mono);font-size:11px;letter-spacing:.02em}
+.st-up{color:var(--ok)}
+.st-warn{color:var(--warn)}
+.st-down{color:var(--fg-4)}
+
+/* ---------- 数字网格（横向铺开，右对齐） ---------- */
+.grid-num{display:grid;grid-template-columns:repeat(4,1fr);margin-top:16px;
+  border-top:1px solid var(--rule-2)}
+.gn{padding:16px 20px 16px 0}
+.gn + .gn{padding-left:20px;border-left:1px solid var(--rule-2)}
+.gn dt{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--fg-3);
+  font-weight:500}
+.gn dd{font-family:var(--mono);font-size:26px;letter-spacing:-.035em;margin-top:9px;
+  font-variant-numeric:tabular-nums}
+.gn dd small{font-size:11px;color:var(--fg-3);letter-spacing:0;margin-left:2px}
+
+/* ---------- 底部大表 ---------- */
+.big-tbl{width:100%;border-collapse:collapse;margin-top:14px}
+.big-tbl th{
+  text-align:left;padding:0 0 9px;font-size:10px;font-weight:500;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--fg-3);border-bottom:1px solid var(--rule);
+}
+.big-tbl td{padding:13px 0;border-bottom:1px solid var(--rule-2);font-size:13px;
+  color:var(--fg-2)}
+.big-tbl tr:last-child td{border-bottom:0}
+.big-tbl tbody tr{transition:background .13s}
+.big-tbl tbody tr:hover{background:var(--hover)}
+.big-tbl .r{text-align:right}
+.big-tbl td.mono{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.big-tbl td.strong{color:var(--fg)}
+
+/* ---------- 空状态：纯文字，极简 ---------- */
+.blank{padding:38px 0;text-align:center;color:var(--fg-3)}
+.blank .bar-line{width:26px;height:1px;background:var(--fg-4);margin:0 auto 16px}
+.blank b{display:block;color:var(--fg-2);font-size:13.5px;font-weight:510;margin-bottom:5px}
+.blank p{font-size:13px;max-width:38ch;margin:0 auto;line-height:1.55}
+.blank button{margin-top:16px}
+
+/* ---------- 告警：左侧一条竖线，无底色 ---------- */
+.notice{border-left:2px solid var(--warn);padding:2px 0 2px 16px;margin-top:20px}
+.notice b{display:block;font-size:13.5px;font-weight:590;margin-bottom:4px}
+.notice p{font-size:13px;color:var(--fg-2);line-height:1.55}
+
+/* ---------- 动效：只有位移，没有缩放/弹跳 ---------- */
+@keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.wrap > *{animation:up .34s cubic-bezier(.2,.7,.3,1) both}
+.wrap > *:nth-child(1){animation-delay:0s}
+.wrap > *:nth-child(2){animation-delay:.04s}
+.wrap > *:nth-child(3){animation-delay:.08s}
+.wrap > *:nth-child(4){animation-delay:.12s}
+.wrap > *:nth-child(5){animation-delay:.16s}
+.lrow{animation:up .3s cubic-bezier(.2,.7,.3,1) both}
+.lrow:nth-child(1){animation-delay:.02s}
+.lrow:nth-child(2){animation-delay:.05s}
+.lrow:nth-child(3){animation-delay:.08s}
+.lrow:nth-child(4){animation-delay:.11s}
+.lrow:nth-child(5){animation-delay:.14s}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside class="toc">
+    <div class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg></span>
+      <span class="brand-name">NetTool</span>
+    </div>
+
+    <nav class="toc-list">
+      <button class="toc-item" data-page="info" aria-current="page"><span class="n">01</span>网络信息</button>
+      <button class="toc-item" data-page="check"><span class="n">02</span>连通诊断</button>
+      <button class="toc-item" data-page="wifi"><span class="n">03</span>WiFi</button>
+      <button class="toc-item" data-page="tools"><span class="n">04</span>小工具</button>
+      <button class="toc-item" data-page="reset"><span class="n">05</span>网络重置</button>
+    </nav>
+
+    <div class="toc-foot">
+      <b>root</b> · uid 0<br>
+      NetTool 1.0
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="bar">
+      <span class="caps" id="crumb">01 / 05</span>
+      <div class="bar-right">
+        <button class="ibtn" id="theme" title="切换主题">
+          <svg class="ico sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
+          <svg class="ico moon" viewBox="0 0 24 24"><path d="M20.5 14.6A8.6 8.6 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z"/></svg>
+        </button>
+        <button class="tbtn" id="refresh">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg>
+          刷新
+        </button>
+      </div>
+    </div>
+
+    <div class="content"><div class="wrap" id="wrap"></div></div>
+  </main>
+</div>
+
+<script>
+const IF = [
+  {n:'wlp0s20f3', ip:'192.168.110.68', c:'/24', k:'无线 · WiFi', s:'UP', cls:'up', v:'1.9 ms'},
+  {n:'tun0', ip:'192.168.254.4', c:'/24', k:'OpenVPN 隧道', s:'UP', cls:'up', v:'41 ms'},
+  {n:'utun7', ip:'2.0.0.1', c:'/24', k:'aTrust 隧道', s:'IDLE', cls:'warn', v:'—'},
+  {n:'enp8s0', ip:'—', c:'', k:'以太网', s:'DOWN', cls:'down', v:'—'},
+];
+const RT = [
+  ['default','192.168.110.1','wlp0s20f3','600'],
+  ['10.10.100.69','192.168.254.1','tun0','—'],
+  ['192.168.200.24','192.168.254.1','tun0','—'],
+  ['192.168.110.0/24','—','wlp0s20f3','600'],
+];
+
+const PAGES = {
+  info(){ return `
+    <div class="hero">
+      <h1>网络信息</h1>
+      <p>当前 4 个网络接口、1 条默认路由。所有数值来自实时读取，未做缓存。</p>
+      <dl class="hero-meta">
+        <div class="hm"><dt>公网 IP</dt><dd>203.156.241.126</dd></div>
+        <div class="hm"><dt>默认网关</dt><dd>192.168.110.1</dd></div>
+        <div class="hm"><dt>DNS</dt><dd>114.114.114.114</dd></div>
+        <div class="hm"><dt>在线接口</dt><dd>3<small> / 4</small></dd></div>
+      </dl>
+    </div>
+
+    <section class="block">
+      <div class="block-head">
+        <h2>接口</h2><span class="cnt">4</span>
+      </div>
+      <div class="list">
+        <div class="lrow lhead" style="grid-template-columns:minmax(120px,1.1fr) minmax(0,1fr) minmax(0,.9fr) 70px 72px">
+          <span>接口</span><span>地址</span><span>类型</span><span>状态</span><span style="text-align:right">时延</span>
+        </div>
+        ${IF.map(i=>`
+          <div class="lrow" style="grid-template-columns:minmax(120px,1.1fr) minmax(0,1fr) minmax(0,.9fr) 70px 72px">
+            <span class="i-name">${i.n}</span>
+            <span class="i-ip">${i.ip}${i.c?'<small>'+i.c+'</small>':''}</span>
+            <span class="i-kind">${i.k}</span>
+            <span class="st st-${i.cls}">${i.s}</span>
+            <span class="i-val">${i.v}</span>
+          </div>`).join('')}
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-head"><h2>链路指标</h2></div>
+      <dl class="grid-num">
+        <div class="gn"><dt>网关时延</dt><dd>1.9<small>ms</small></dd></div>
+        <div class="gn"><dt>外网时延</dt><dd>17<small>ms</small></dd></div>
+        <div class="gn"><dt>隧道时延</dt><dd>41<small>ms</small></dd></div>
+        <div class="gn"><dt>丢包</dt><dd>0<small>%</small></dd></div>
+      </dl>
+    </section>
+
+    <section class="block">
+      <div class="block-head">
+        <h2>路由表</h2><span class="cnt">${RT.length}</span>
+        <button class="act">导出 →</button>
+      </div>
+      <table class="big-tbl">
+        <thead><tr>
+          <th>目标</th><th>网关</th><th>设备</th><th class="r">Metric</th>
+        </tr></thead>
+        <tbody>
+        ${RT.map(r=>`<tr>
+          <td class="mono strong">${r[0]}</td>
+          <td class="mono">${r[1]}</td>
+          <td class="mono">${r[2]}</td>
+          <td class="mono r">${r[3]}</td>
+        </tr>`).join('')}
+        </tbody>
+      </table>
+    </section>
+  `},
+
+  check(){ return `
+    <div class="hero">
+      <h1>连通诊断</h1>
+      <p>四层探测：DNS 解析、网关可达性、外网可达性、HTTP 访问。全部通过。</p>
+      <dl class="hero-meta">
+        <div class="hm"><dt>检测项</dt><dd>4<small> / 4</small></dd></div>
+        <div class="hm"><dt>平均耗时</dt><dd>16<small>ms</small></dd></div>
+        <div class="hm"><dt>最慢一项</dt><dd>162<small>ms</small></dd></div>
+      </dl>
+    </div>
+
+    <section class="block">
+      <div class="block-head"><h2>逐项结果</h2><span class="cnt">4</span></div>
+      <div class="list">
+        <div class="lrow lhead" style="grid-template-columns:64px minmax(0,1fr) 80px">
+          <span>结果</span><span>详情</span><span style="text-align:right">耗时</span>
+        </div>
+        ${[['DNS 解析','www.baidu.com → 110.242.69.21','14 ms'],
+           ['网关 Ping','192.168.110.1','1.9 ms'],
+           ['外网 Ping','223.5.5.5','17 ms'],
+           ['HTTP 访问','http://www.baidu.com → 200','162 ms']]
+          .map(([n,d,t])=>`
+          <div class="lrow" style="grid-template-columns:64px minmax(0,1fr) 80px">
+            <span class="st st-up">PASS</span>
+            <span><span style="color:var(--fg)">${n}</span>
+              <span class="i-ip" style="margin-left:12px;font-size:12px">${d}</span></span>
+            <span class="i-val">${t}</span>
+          </div>`).join('')}
+      </div>
+    </section>
+  `},
+
+  wifi(){ return `
+    <div class="hero">
+      <h1>WiFi</h1>
+      <p>当前连接 CNBG-Office，WPA2 / 5 GHz / 802.11ac，DHCP 租约 12 小时。</p>
+      <dl class="hero-meta">
+        <div class="hm"><dt>信号强度</dt><dd>-58<small>dBm</small></dd></div>
+        <div class="hm"><dt>协商速率</dt><dd>866<small>Mbps</small></dd></div>
+        <div class="hm"><dt>本机地址</dt><dd>192.168.110.68</dd></div>
+      </dl>
+    </div>
+
+    <section class="block">
+      <div class="block-head"><h2>附近网络</h2><span class="cnt">4</span></div>
+      <div class="list">
+        <div class="lrow lhead" style="grid-template-columns:minmax(0,1fr) 120px 80px">
+          <span>SSID</span><span>安全</span><span style="text-align:right">信号</span>
+        </div>
+        ${[['CNBG-Office','WPA2 · 5 GHz','-58'],
+           ['CNBG-Guest','开放','-71'],
+           ['TP-LINK_5F2A','WPA2','-78'],
+           ['ChinaNet-2.4G','WPA','-85']]
+          .map(([n,s,d])=>`
+          <div class="lrow" style="grid-template-columns:minmax(0,1fr) 120px 80px">
+            <span style="color:var(--fg)">${n}</span>
+            <span class="i-kind">${s}</span>
+            <span class="i-val">${d} dBm</span>
+          </div>`).join('')}
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="blank">
+        <div class="bar-line"></div>
+        <b>没有已保存的 WiFi</b>
+        <p>连接到网络后会自动保存凭据，方便下次一键连接。</p>
+        <button class="tbtn">扫描附近网络</button>
+      </div>
+    </section>
+  `},
+
+  tools(){ return `
+    <div class="hero">
+      <h1>小工具</h1>
+      <p>六个独立的网络诊断工具，均在本机执行，不经过任何服务器。</p>
+    </div>
+    <section class="block">
+      <div class="block-head"><h2>工具</h2><span class="cnt">6</span></div>
+      <div class="list">
+        ${[['下载测速','测量当前出口带宽'],
+           ['端口扫描','扫描目标主机开放端口'],
+           ['路由追踪','查看数据包经过的路径'],
+           ['Whois 查询','查询域名注册信息'],
+           ['本机端口','查看本机监听端口'],
+           ['网络重置','刷新 DNS / 续期 DHCP']]
+          .map(([n,d])=>`
+          <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto">
+            <span><span style="color:var(--fg)">${n}</span>
+              <span class="i-kind" style="margin-left:14px">${d}</span></span>
+            <span class="i-val" style="cursor:pointer">打开 →</span>
+          </div>`).join('')}
+      </div>
+    </section>
+  `},
+
+  reset(){ return `
+    <div class="hero">
+      <h1>网络重置</h1>
+      <p>以下操作会短暂中断网络连接。默认只预览将要执行的命令，确认后才真正执行。</p>
+    </div>
+
+    <div class="notice">
+      <b>执行前先备份</b>
+      <p>重置会覆盖 /etc/resolv.conf，建议先用「备份配置」保存当前状态，以便出问题时回滚。</p>
+    </div>
+
+    <section class="block">
+      <div class="block-head"><h2>操作</h2><span class="cnt">4</span></div>
+      <div class="list">
+        ${[['刷新 DNS 缓存','清空 systemd-resolved 缓存并按配置重解析'],
+           ['续期 DHCP 租约','向网关重新申请 IP 地址'],
+           ['重启 NetworkManager','重载网络管理服务与配置'],
+           ['重置路由表','清除手动添加的路由规则']]
+          .map(([n,d])=>`
+          <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto auto;gap:8px">
+            <span><span style="color:var(--fg)">${n}</span>
+              <span class="i-kind" style="margin-left:14px">${d}</span></span>
+            <button class="tbtn">预览</button>
+            <button class="tbtn" style="color:var(--bad);border-color:var(--rule)">执行</button>
+          </div>`).join('')}
+      </div>
+    </section>
+  `},
+};
+
+const wrap = document.getElementById('wrap');
+const crumb = document.getElementById('crumb');
+const NAV = {info:['网络信息','01'], check:['连通诊断','02'], wifi:['WiFi','03'],
+             tools:['小工具','04'], reset:['网络重置','05']};
+const items = [...document.querySelectorAll('.toc-item')];
+
+function render(p){
+  wrap.innerHTML = PAGES[p]();
+  crumb.textContent = NAV[p][1] + ' / 05';
+  void wrap.offsetWidth;
+}
+items.forEach(b=>b.addEventListener('click',()=>{
+  items.forEach(x=>x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current','page');
+  render(b.dataset.page);
+}));
+
+const themeBtn = document.getElementById('theme');
+themeBtn.addEventListener('click',()=>{
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('paper-theme', next);
+});
+document.documentElement.dataset.theme =
+  localStorage.getItem('paper-theme') ||
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+document.getElementById('refresh').addEventListener('click', ()=>{
+  const prev = wrap.innerHTML;
+  wrap.innerHTML = `<div class="hero"><h1>正在读取…</h1>
+    <p style="color:var(--fg-3)">正在从系统读取网络状态</p></div>
+    <section class="block">
+      ${Array.from({length:4}).map(()=>`
+        <div style="height:1px;background:var(--rule-2);margin:0 0 13px"></div>
+        <div style="height:13px;width:${[62,48,55,40][Math.floor(Math.random()*4)]}%;
+          background:var(--rule-2);margin-bottom:14px"></div>`).join('')}
+    </section>`;
+  setTimeout(()=>{ wrap.innerHTML = prev; }, 850);
+});
+
+render('info');
+</script>
+</body>
+</html>

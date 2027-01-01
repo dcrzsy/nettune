@@ -1,0 +1,12 @@
+/* Wails 模板遗留样式已清理。
+   全部设计 token 与组件样式见 app.css；这里只做基础重置。 */
+
+html, body, #app {
+    height: 100%;
+    margin: 0;
+}
+
+#app {
+    text-align: left;
+    color: inherit;
+}

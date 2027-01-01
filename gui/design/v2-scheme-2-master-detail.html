@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<title>方案 ② · 母版-详情 Master-Detail</title>
+<style>
+html[data-theme="light"]{
+  --bg:#FFFFFF; --panel:#FAFAF8;
+  --text:#14161A; --text-2:#5B616C; --text-3:#9AA0AB;
+  --line:#EBE9E4; --line-2:#F3F1ED;
+  --accent:#0F766E; --accent-soft:rgba(15,118,110,.08); --accent-line:rgba(15,118,110,.3);
+  --ok:#1B7F4D; --warn:#9A6B00; --bad:#B3261E;
+  --drawer-bg:#FFFFFF; --scrim:rgba(20,22,26,.28);
+  --shadow:0 1px 2px rgba(20,22,26,.04);
+}
+html[data-theme="dark"]{
+  --bg:#0F1214; --panel:#14181B;
+  --text:#E6E9EC; --text-2:#96A0A8; --text-3:#66727B;
+  --line:#232A2E; --line-2:#1B2124;
+  --accent:#2DD4BF; --accent-soft:rgba(45,212,191,.1); --accent-line:rgba(45,212,191,.32);
+  --ok:#34D399; --warn:#FBBF24; --bad:#F87171;
+  --drawer-bg:#161A1E; --scrim:rgba(0,0,0,.55);
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:"Inter","Microsoft YaHei","WenQuanYi Micro Hei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+  transition:background-color .4s ease,color .4s ease;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+.app{display:flex;height:100vh}
+
+/* ============ left panel ============ */
+.panel{
+  width:268px;flex:none;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:22px 14px 16px;
+  transition:background-color .4s,border-color .4s;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px 22px}
+.brand-mark{width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center;flex:none}
+.brand-mark svg{width:15px;height:15px;stroke:var(--bg);fill:none;stroke-width:2}
+.brand-name{font-size:14px;font-weight:600;letter-spacing:-.01em}
+.brand-sub{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);margin-top:2px}
+
+.group-label{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);padding:0 10px 9px}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.list-item{
+  position:relative;display:flex;gap:11px;align-items:flex-start;padding:10px 11px;border-radius:9px;
+  cursor:pointer;border:0;background:transparent;width:100%;text-align:left;color:var(--text-2);
+  font:inherit;transition:background-color .2s,color .2s,transform .2s;
+}
+.list-item:hover{background:var(--line-2);color:var(--text);transform:translateX(2px)}
+.list-item.active{background:var(--accent-soft);color:var(--text)}
+.list-item.active::before{
+  content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;
+  background:var(--accent);animation:barIn .34s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes barIn{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}
+.list-item svg{width:16px;height:16px;flex:none;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.list-item.active svg{stroke:var(--accent);opacity:1}
+.li-title{display:block;font-size:13.5px;font-weight:500;line-height:1.3}
+.li-desc{display:block;font-size:11.5px;color:var(--text-3);margin-top:3px;line-height:1.4}
+.list-item.active .li-title{font-weight:600}
+
+.panel-foot{margin-top:auto;padding:14px 8px 0;border-top:1px solid var(--line)}
+.root-line{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);position:relative}
+.dot::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1px solid var(--ok);opacity:.45;animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.7);opacity:.7}70%{transform:scale(1.9);opacity:0}100%{opacity:0}}
+
+/* ============ main ============ */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{
+  display:flex;align-items:center;gap:16px;padding:16px 28px;border-bottom:1px solid var(--line);
+  transition:border-color .4s;
+}
+.topbar h1{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.topbar .crumb{font-size:12px;color:var(--text-3)}
+.topbar-right{margin-left:auto;display:flex;gap:9px;align-items:center}
+.icon-btn{
+  width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:transparent;
+  color:var(--text-2);display:grid;place-items:center;cursor:pointer;transition:.2s;
+}
+.icon-btn:hover{color:var(--text);border-color:var(--accent-line);transform:translateY(-1px)}
+.icon-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#theme .moon{display:none}
+html[data-theme="dark"] #theme .sun{display:none}
+html[data-theme="dark"] #theme .moon{display:block}
+
+.btn{
+  display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:9px;
+  font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;
+  border:1px solid var(--line);background:transparent;color:var(--text);transition:.2s;
+}
+.btn:hover{border-color:var(--accent-line);background:var(--accent-soft)}
+.btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.btn-primary:hover{filter:brightness(1.08)}
+.input{
+  padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:transparent;
+  color:var(--text);font:inherit;font-size:12.5px;outline:none;min-width:170px;transition:.2s;
+}
+.input::placeholder{color:var(--text-3)}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+.content{flex:1;overflow:auto;padding:26px 28px 60px}
+.content::-webkit-scrollbar{width:9px}
+.content::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px}
+
+/* hero strip */
+.hero{display:flex;gap:26px;align-items:flex-end;margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.hero-big{font-family:"JetBrains Mono",monospace;font-size:29px;font-weight:500;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.hero-big small{font-size:12px;color:var(--text-3);font-family:inherit}
+.hero-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:10px}
+.hero-item + .hero-item{padding-left:26px;border-left:1px solid var(--line)}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:13px}
+.card{
+  border:1px solid var(--line);border-radius:13px;background:var(--bg);padding:16px 17px;
+  transition:.26s cubic-bezier(.2,.8,.2,1);cursor:pointer;position:relative;
+}
+.card:hover{border-color:var(--accent-line);transform:translateY(-2px);box-shadow:0 12px 28px -18px var(--accent)}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.iface{font-family:"JetBrains Mono",monospace;font-size:13px}
+.card .ip{font-family:"JetBrains Mono",monospace;font-size:16px;letter-spacing:-.02em;margin-bottom:12px}
+.card .ip small{font-size:11px;color:var(--text-3);margin-left:3px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line-2)}
+.kv:first-of-type{border-top:0}
+.kv span:first-child{color:var(--text-3)}
+.kv span:last-child{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--text-2);text-align:right}
+
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2.5px 8px;border-radius:6px;font-size:10px;font-weight:600;letter-spacing:.05em}
+.badge-up{background:var(--accent-soft);color:var(--accent)}
+.badge-down{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.badge-warn{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--warn)}
+
+/* table */
+.table-wrap{border:1px solid var(--line);border-radius:13px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;padding:11px 16px;font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--text-3);font-weight:600;border-bottom:1px solid var(--line)}
+td{padding:11px 16px;border-bottom:1px solid var(--line-2);color:var(--text-2);
+  font-family:"JetBrains Mono",monospace;font-size:12px}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background-color .18s}
+tbody tr:hover{background:var(--accent-soft)}
+td.dev{color:var(--text)}
+
+.sec{font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--text-3);
+  margin:30px 0 13px;font-weight:600}
+
+/* drawer */
+.scrim{
+  position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;z-index:40;
+  transition:opacity .32s ease;
+}
+.scrim.show{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:372px;z-index:50;
+  background:var(--drawer-bg);border-left:1px solid var(--line);
+  transform:translateX(100%);transition:transform .42s cubic-bezier(.22,1,.36,1);
+  display:flex;flex-direction:column;box-shadow:-30px 0 60px -30px rgba(0,0,0,.35);
+}
+.drawer.show{transform:none}
+.drawer-head{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.drawer-head h3{margin:0;font-size:14.5px;font-weight:600;font-family:"JetBrains Mono",monospace}
+.drawer-body{padding:18px 20px;overflow:auto;flex:1}
+.drawer .kv{padding:9px 0}
+.drawer .kv span:last-child{max-width:60%;word-break:break-all}
+.close-btn{margin-left:auto;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);
+  background:transparent;color:var(--text-2);cursor:pointer;display:grid;place-items:center;transition:.2s}
+.close-btn:hover{color:var(--text);border-color:var(--accent-line)}
+.close-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;
+  padding:10px 18px;border-radius:10px;background:var(--text);color:var(--bg);
+  font-size:12.5px;z-index:60;pointer-events:none;
+  transition:opacity .3s,transform .3s cubic-bezier(.22,1,.36,1);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* page bits */
+.verdict{display:flex;gap:14px;align-items:center;padding:20px 22px;border-radius:13px;margin-bottom:16px;
+  border:1px solid var(--accent-line);background:var(--accent-soft)}
+.verdict h3{margin:0;font-size:15px;font-weight:600}
+.verdict p{margin:5px 0 0;font-size:12.5px;color:var(--text-2)}
+.check-row{display:flex;align-items:center;gap:14px;padding:14px 17px;border:1px solid var(--line);
+  border-radius:12px;background:var(--bg);transition:.24s}
+.check-row:hover{transform:translateX(3px);border-color:var(--accent-line)}
+.check-row + .check-row{margin-top:9px}
+.check-name{font-size:13px;font-weight:500;min-width:110px}
+.check-detail{flex:1;font-size:12px;color:var(--text-3);font-family:"JetBrains Mono",monospace}
+.tool-row{display:flex;align-items:center;gap:14px;padding:15px 17px;border:1px solid var(--line);
+  border-radius:12px;background:var(--bg);transition:.24s;cursor:pointer}
+.tool-row:hover{transform:translateX(3px);border-color:var(--accent-line)}
+.tool-row + .tool-row{margin-top:9px}
+.tool-ico{width:34px;height:34px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.tool-ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool-row h4{margin:0 0 3px;font-size:13.5px;font-weight:600}
+.tool-row p{margin:0;font-size:12px;color:var(--text-3)}
+.warn-banner{display:flex;gap:11px;padding:15px 17px;border-radius:12px;margin-bottom:16px;font-size:12.5px;
+  border:1px solid color-mix(in srgb,var(--warn) 32%,transparent);
+  background:color-mix(in srgb,var(--warn) 8%,var(--bg));color:var(--text-2);line-height:1.6}
+.warn-banner b{color:var(--warn)}
+
+/* motion */
+@keyframes fadeUp{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.stagger > *{animation:fadeUp .46s cubic-bezier(.2,.8,.2,1) both}
+.stagger > *:nth-child(1){animation-delay:.02s}
+.stagger > *:nth-child(2){animation-delay:.06s}
+.stagger > *:nth-child(3){animation-delay:.1s}
+.stagger > *:nth-child(4){animation-delay:.14s}
+.stagger > *:nth-child(5){animation-delay:.18s}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="panel">
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg></div>
+      <div><div class="brand-name">网络工具</div><div class="brand-sub">NetTool</div></div>
+    </div>
+    <div class="group-label">工作区</div>
+    <ul class="list" id="navList">
+      <li><button class="list-item active" data-page="info">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>
+        <span><span class="li-title">网络信息</span><span class="li-desc">接口 · 路由 · DNS</span></span>
+      </button></li>
+      <li><button class="list-item" data-page="check">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V7z"/><path d="M9.5 12l1.8 1.8 3.6-3.6"/></svg>
+        <span><span class="li-title">连通诊断</span><span class="li-desc">DNS · Ping · HTTP</span></span>
+      </button></li>
+      <li><button class="list-item" data-page="wifi">
+        <svg viewBox="0 0 24 24"><path d="M4 9a12 12 0 0 1 16 0"/><path d="M7.5 12.5a7.5 7.5 0 0 1 9 0"/><circle cx="12" cy="17.5" r="1.4"/></svg>
+        <span><span class="li-title">WiFi</span><span class="li-desc">当前连接 · 扫描</span></span>
+      </button></li>
+      <li><button class="list-item" data-page="tools">
+        <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 1 5 5L9 22l-5 1 1-5z"/></svg>
+        <span><span class="li-title">小工具</span><span class="li-desc">测速 · 端口 · Whois</span></span>
+      </button></li>
+      <li><button class="list-item" data-page="reset">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg>
+        <span><span class="li-title">网络重置</span><span class="li-desc">DNS · DHCP · 路由</span></span>
+      </button></li>
+    </ul>
+    <div class="panel-foot"><div class="root-line"><span class="dot"></span>以管理员权限运行</div></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 id="pageTitle">网络信息</h1>
+      <span class="crumb" id="pageCrumb">4 个接口 · 更新于 15:42:07</span>
+      <div class="topbar-right">
+        <input class="input" placeholder="搜索..."/>
+        <button class="icon-btn" id="theme" title="切换深色模式">
+          <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>
+          <svg class="moon" viewBox="0 0 24 24"><path d="M20.5 14.6A8.6 8.6 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z"/></svg>
+        </button>
+        <button class="btn btn-primary" id="openDrawer">接口详情</button>
+      </div>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h3 id="drawerTitle">wlp0s20f3</h3>
+    <span class="badge badge-up" id="drawerBadge">UP</span>
+    <button class="close-btn" id="closeDrawer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="toast" id="toast">已复制到剪贴板</div>
+
+<script>
+const IFACES = [
+  {name:'wlp0s20f3', ip:'192.168.110.68', cidr:'/24', kind:'无线 · WiFi', mac:'A0:51:0B:6F:2C:91', gw:'192.168.110.1', mtu:1500, badge:'up', tag:'UP'},
+  {name:'tun0', ip:'192.168.254.4', cidr:'/24', kind:'OpenVPN 隧道', routes:'14 条 /32', rtt:'41 ms', loss:'0 %', badge:'up', tag:'UP'},
+  {name:'utun7', ip:'2.0.0.1', cidr:'/24', kind:'aTrust 隧道', state:'无流量', rx:'586.7 KB', routes:'0', badge:'warn', tag:'IDLE'},
+  {name:'enp8s0', ip:'—', cidr:'', kind:'以太网', state:'未连接', mac:'3C:7C:3F:22:9A:04', mtu:1500, badge:'down', tag:'DOWN'},
+];
+const ROUTES = [
+  ['default','192.168.110.1','wlp0s20f3','600'],
+  ['10.10.100.69','192.168.254.1','tun0','—'],
+  ['192.168.200.0/24','192.168.254.1','tun0','—'],
+  ['192.168.110.0/24','—','wlp0s20f3','600'],
+];
+
+const CONTENT = {
+  info: {title:'网络信息', crumb:'4 个接口 · 1 条默认路由 · 更新于 15:42:07', render: () => `
+    <div class="hero stagger">
+      <div class="hero-item"><div class="hero-label">公网 IP</div><div class="hero-big">203.156.241.126</div></div>
+      <div class="hero-item"><div class="hero-label">默认网关</div><div class="hero-big">192.168.110.1</div></div>
+      <div class="hero-item"><div class="hero-label">DNS</div><div class="hero-big">114.114.114.114</div></div>
+      <div class="hero-item"><div class="hero-label">活动接口</div><div class="hero-big">3<small>/4</small></div></div>
+    </div>
+    <div class="sec">接口 CARDS</div>
+    <div class="grid stagger">
+      ${IFACES.map((i,idx) => `
+        <div class="card" data-iface="${idx}">
+          <div class="card-head"><span class="iface">${i.name}</span><span class="badge badge-${i.badge}">${i.tag}</span></div>
+          <div class="ip">${i.ip}${i.cidr?`<small>${i.cidr}</small>`:`<small>无地址</small>`}</div>
+          ${Object.entries({类型:i.kind, ...(i.gw?{网关:i.gw}:{}), ...(i.mac?{MAC:i.mac}:{}), ...(i.routes?{路由数:i.routes}:{}), ...(i.rtt?{延迟:i.rtt}:{}), ...(i.loss?{丢包:i.loss}:{}), ...(i.state?{状态:i.state}:{}), ...(i.rx?{RX:i.rx}:{}), ...(i.mtu?{MTU:i.mtu}:{})})
+            .slice(0,4).map(([k,v]) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('')}
+        </div>`).join('')}
+    </div>
+    <div class="sec">路由表 ROUTES</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>目标</th><th>网关</th><th>设备</th><th>Metric</th></tr></thead>
+        <tbody>${ROUTES.map(r=>`<tr><td class="dev">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>`},
+
+  check: {title:'连通诊断', crumb:'DNS · 网关 · 外网 · HTTP', render: () => `
+    <div class="verdict stagger"><div><h3>网络连接正常</h3><p>4 项检测全部通过 · 平均响应 16 ms</p></div></div>
+    <div class="stagger">
+      ${[['DNS 解析','www.baidu.com → 110.242.69.21','14 ms'],
+         ['网关 Ping','192.168.110.1','1.9 ms'],
+         ['外网 Ping','223.5.5.5','17 ms'],
+         ['HTTP 访问','http://www.baidu.com → 200','162 ms']]
+        .map(([n,d,ms]) => `<div class="check-row"><span class="badge badge-up">PASS</span><span class="check-name">${n}</span><span class="check-detail">${d}</span><span class="check-detail" style="flex:none">${ms}</span></div>`).join('')}
+    </div>`},
+
+  wifi: {title:'WiFi', crumb:'当前连接 wlp0s20f3 · 信号 78%', render: () => `
+    <div class="hero stagger">
+      <div class="hero-item"><div class="hero-label">当前 SSID</div><div class="hero-big">CNBG-Office</div></div>
+      <div class="hero-item"><div class="hero-label">信号</div><div class="hero-big">-58<small>dBm</small></div></div>
+      <div class="hero-item"><div class="hero-label">速率</div><div class="hero-big">866<small>Mbps</small></div></div>
+    </div>
+    <div class="sec">附近网络</div>
+    <div class="stagger">
+      ${[['CNBG-Office','WPA2 · 5 GHz'],['CNBG-Guest','开放'],['TP-LINK_5F2A','WPA2'],['ChinaNet-2.4G','WPA']]
+        .map(([n,s]) => `<div class="check-row"><span class="dot"></span><span class="check-name">${n}</span><span class="check-detail">${s}</span></div>`).join('')}
+    </div>`},
+
+  tools: {title:'小工具', crumb:'测速 · 端口 · 路由 · Whois', render: () => `
+    <div class="stagger">
+      ${[['下载测速','测量当前出口带宽','M4 12l8-8v16z'],
+         ['端口扫描','扫描目标主机开放端口','M3 7h18M3 12h18M3 17h18'],
+         ['路由追踪','查看数据包经过的路径','M4 12h4l3-7 3 14 3-7h4'],
+         ['Whois 查询','查询域名注册信息','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18']]
+        .map(([t,d,p]) => `
+          <div class="tool-row"><div class="tool-ico"><svg viewBox="0 0 24 24"><path d="${p}"/></svg></div>
+          <div style="flex:1"><h4>${t}</h4><p>${d}</p></div><span class="badge badge-up" style="background:var(--line-2);color:var(--text-3)">运行</span></div>`).join('')}
+    </div>`},
+
+  reset: {title:'网络重置', crumb:'默认只预览，确认后才执行', render: () => `
+    <div class="warn-banner"><b>注意</b><div>重置操作会短暂中断网络连接，建议先备份 <code style="font-family:'JetBrains Mono',monospace">/etc/resolv.conf</code>。</div></div>
+    <div class="stagger">
+      ${[['刷新 DNS 缓存','清空 systemd-resolved 缓存'],['续期 DHCP 租约','向网关重新申请 IP'],['重启 NetworkManager','重载网络管理配置'],['重置路由表','清除手动路由，恢复默认']]
+        .map(([t,d]) => `<div class="check-row"><div style="flex:1"><h4 style="margin:0 0 3px;font-size:13.5px">${t}</h4><p style="margin:0;font-size:12px;color:var(--text-3)">${d}</p></div><button class="btn">预览</button></div>`).join('')}
+    </div>`},
+};
+
+const content = document.getElementById('content');
+const pageTitle = document.getElementById('pageTitle');
+const pageCrumb = document.getElementById('pageCrumb');
+const navBtns = [...document.querySelectorAll('.list-item')];
+
+function renderPage(page){
+  const cfg = CONTENT[page];
+  pageTitle.textContent = cfg.title;
+  pageCrumb.textContent = cfg.crumb;
+  content.innerHTML = cfg.render();
+  // bind card click -> drawer
+  content.querySelectorAll('.card[data-iface]').forEach(el => {
+    el.addEventListener('click', () => openDrawer(+el.dataset.iface));
+  });
+}
+
+navBtns.forEach(b => b.addEventListener('click', () => {
+  navBtns.forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  renderPage(b.dataset.page);
+}));
+
+/* ---- drawer ---- */
+const drawer = document.getElementById('drawer');
+const scrim = document.getElementById('scrim');
+const drawerTitle = document.getElementById('drawerTitle');
+const drawerBadge = document.getElementById('drawerBadge');
+const drawerBody = document.getElementById('drawerBody');
+
+function openDrawer(idx){
+  const i = IFACES[idx];
+  drawerTitle.textContent = i.name;
+  drawerBadge.textContent = i.tag;
+  drawerBadge.className = `badge badge-${i.badge}`;
+  const rows = Object.entries({地址:`${i.ip}${i.cidr}`, 类型:i.kind,
+    ...(i.gw?{网关:i.gw}:{}), ...(i.mac?{MAC:i.mac}:{}), ...(i.routes?{路由数:i.routes}:{}),
+    ...(i.rtt?{延迟:i.rtt}:{}), ...(i.loss?{丢包:i.loss}:{}), ...(i.state?{状态:i.state}:{}),
+    ...(i.rx?{RX:i.rx}:{}), ...(i.mtu?{MTU:i.mtu}:{})});
+  drawerBody.innerHTML = rows.map(([k,v]) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('')
+    + `<div style="margin-top:18px;display:flex;gap:9px"><button class="btn" id="copyBtn">复制全部</button></div>`;
+  drawer.classList.add('show');
+  scrim.classList.add('show');
+  document.getElementById('copyBtn').onclick = () => {
+    navigator.clipboard?.writeText(rows.map(([k,v]) => `${k}: ${v}`).join('\n'));
+    showToast();
+  };
+}
+function closeDrawer(){ drawer.classList.remove('show'); scrim.classList.remove('show'); }
+document.getElementById('closeDrawer').onclick = closeDrawer;
+scrim.onclick = closeDrawer;
+addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+document.getElementById('openDrawer').onclick = () => openDrawer(0);
+
+/* ---- toast ---- */
+let toastTimer;
+function showToast(){
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+/* ---- theme ---- */
+const themeBtn = document.getElementById('theme');
+themeBtn.addEventListener('click', () => {
+  document.documentElement.dataset.theme =
+    document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('demo-theme', document.documentElement.dataset.theme);
+});
+document.documentElement.dataset.theme =
+  localStorage.getItem('demo-theme') ||
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+renderPage('info');
+</script>
+</body>
+</html>

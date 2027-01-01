@@ -214,6 +214,16 @@ func (a *App) RunLocalPortsJSON() string {
 	return core.LocalPortsJSON()
 }
 
+// CheckDepsJSON 检查运行依赖
+func (a *App) CheckDepsJSON() string {
+	return core.CheckDepsJSON()
+}
+
+// InstallDepsJSON 自动安装缺失的依赖（includeOptional 为 true 时连同可选工具一起装）
+func (a *App) InstallDepsJSON(includeOptional bool) string {
+	return core.InstallDepsJSON(includeOptional)
+}
+
 // GetVersion 返回当前版本号
 func (a *App) GetVersion() string {
 	return core.Version

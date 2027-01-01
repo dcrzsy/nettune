@@ -31,6 +31,8 @@
 
 ### 方式一：`.deb` 安装包（Debian / Ubuntu / Mint，推荐）
 
+`.deb` 的必需依赖（WebKitGTK、GTK3、iproute2、ping、pkexec）会由 apt 自动安装；NetworkManager、iw、dig、traceroute、whois 等作为推荐包也会一并装好，无需手工处理依赖。
+
 在 [Releases](https://github.com/dcrzsy/nettune/releases) 页面下载 `nettune_<版本>_amd64.deb`，或者直接用一行命令安装最新版：
 
 ```bash
@@ -50,6 +52,8 @@ sudo apt install /tmp/nettune.deb
 卸载：`sudo apt remove nettune`
 
 ### 方式二：压缩包 / 单文件二进制
+
+`install.sh` 会自动检测并安装缺失的运行依赖（WebKitGTK、GTK3、NetworkManager、iproute2、ping、iw、dig、traceroute、whois 等，支持 apt / dnf / pacman / zypper；设置 `SKIP_DEPS=1` 可跳过）。
 
 Releases 页面还提供：
 
@@ -118,6 +122,18 @@ nettune-gui        # 桌面菜单或命令行，按需请求一次管理员权�
 ```
 
 共五个页面：**WiFi**、**网络信息**、**连通诊断**、**小工具**、**网络重置**。
+
+## 运行依赖
+
+GUI 启动时会自动检查依赖（WebKitGTK、GTK3、pkexec、NetworkManager、iproute2、ping 等），缺失时自动用系统包管理器安装；可选工具（iw、dig、traceroute、whois、resolvectl）缺失会提示但不阻塞使用。
+
+命令行同样支持：
+
+```bash
+nettune deps                  # 查看依赖状态
+sudo nettune deps --apply     # 自动安装缺失的必需依赖
+sudo nettune deps --apply --all  # 连同可选工具一起安装
+```
 
 ## 更新日志与自动更新
 

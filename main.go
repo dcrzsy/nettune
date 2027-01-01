@@ -178,6 +178,12 @@ func main() {
 			os.Exit(1)
 		}
 		core.RunWhois(args[0])
+	case "deps":
+		fs := flag.NewFlagSet("deps", flag.ExitOnError)
+		apply := fs.Bool("apply", false, "自动安装缺失的依赖（需要 root 权限）")
+		all := fs.Bool("all", false, "连同可选的 dig/traceroute/whois 等一起安装")
+		fs.Parse(os.Args[2:])
+		core.RunDepsCLI(*apply, *all)
 	case "version", "--version":
 		core.PrintVersion()
 	case "changelog":
@@ -224,6 +230,9 @@ WiFi:
   wifi-optimize     一键优化（切 5G / 换更宽带宽的 AP / 锁最佳节点 / 关省电），默认预览
   wifi-priority     显示/设置已保存 WiFi 的自动连接优先级（数字越大越优先）
                     例: nettune wifi-priority "501-5G" 20 / nettune wifi-priority "501-5G" off
+
+运行环境:
+  deps              检查运行依赖（--apply 自动安装缺失依赖，--all 含可选工具）
 
 更新:
   version           显示当前版本

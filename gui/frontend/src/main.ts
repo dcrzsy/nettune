@@ -9,6 +9,8 @@ import {
     CheckUpdateJSON,
     ApplyUpdateJSON,
     RestartApp,
+    CheckDepsJSON,
+    InstallDepsJSON,
     GetNetworkInfoJSON,
     RunCheckJSON,
     GetPublicIPDetailJSON,
@@ -264,6 +266,153 @@ function initTheme() {
 }
 
 /* ============================================================
+   运行依赖检查与自动安装（减少用户手工装包的麻烦）
+   ============================================================ */
+let depsReport: any = null;
+
+function missingRequired(report: any): any[] {
+    const all: any[] = Array.isArray(report?.all) ? report.all : [];
+    return all.filter((d) => d.missing && d.required);
+}
+function missingOptional(report: any): any[] {
+    const all: any[] = Array.isArray(report?.all) ? report.all : [];
+    return all.filter((d) => d.missing && !d.required);
+}
+
+async function initDepsCheck() {
+    try {
+        depsReport = JSON.parse(await CheckDepsJSON());
+    } catch { return; }
+    const missReq = missingRequired(depsReport);
+    if (!missReq.length) return;
+    let isRoot = root;
+    try { isRoot = await IsRoot(); } catch { /* ignore */ }
+    if (isRoot) {
+        // GUI 以管理员运行：后台自动安装必需依赖，无需用户操作
+        await installDepsNow(false, true);
+    } else {
+        showDepsBanner(missReq);
+    }
+}
+
+/** 顶部横幅：提示缺少依赖，一键安装（非 root 场景） */
+function showDepsBanner(miss: any[]) {
+    if (document.getElementById('deps-banner')) return;
+    const bar = document.createElement('div');
+    bar.id = 'deps-banner';
+    bar.className = 'restart-bar deps-banner';
+    bar.innerHTML = `
+        <span>缺少 ${miss.length} 项运行依赖：${escapeHtml(miss.map((m) => m.name).join('、'))}</span>
+        <button class="btn btn-sm btn-solid" id="deps-install-btn">一键安装</button>`;
+    const host = document.getElementById('app') || document.body;
+    host.appendChild(bar);
+    requestAnimationFrame(() => bar.classList.add('show'));
+    bar.querySelector('#deps-install-btn')!.addEventListener('click', () => {
+        // 普通用户无法直接装包：引导以管理员身份重开，或命令行安装
+        const m = openModal('安装缺失的运行依赖', `
+            <div class="modal-form">
+                <div class="next-hint" style="margin:0;color:var(--fg-2)">
+                    当前以普通用户运行，安装系统依赖需要管理员权限。可以：
+                </div>
+                <ol class="next-list" style="margin:0 0 4px 18px">
+                    <li>点击下方「以管理员身份重新打开」（会请求一次系统认证），之后启动时会自动装好缺失依赖；</li>
+                    <li>或在终端执行：<code>sudo nettune deps --apply</code>（安装必需依赖），<code>sudo nettune deps --apply --all</code> 连同可选工具一起装。</li>
+                </ol>
+                <div class="modal-actions" style="padding:8px 0 0;border:0">
+                    <button class="btn btn-solid" id="deps-elevate">以管理员身份重新打开</button>
+                    <button class="btn" data-close>取消</button>
+                </div>
+            </div>`);
+        m.body.querySelector('#deps-elevate')!.addEventListener('click', async () => {
+            const err = await RelaunchAsRoot();
+            if (err) toast(err, 'err');
+            else m.close();
+        });
+        m.body.querySelector('[data-close]')!.addEventListener('click', m.close);
+    });
+}
+
+/** 安装缺失依赖；silent=true 时只提示结果（用于启动自动安装） */
+async function installDepsNow(includeOptional: boolean, silent: boolean) {
+    progressStart();
+    let res: any;
+    try {
+        if (!silent) toast('正在安装缺失依赖，请稍候…', 'info');
+        res = JSON.parse(await InstallDepsJSON(includeOptional));
+    } catch (err) {
+        res = { ok: false, message: String(err) };
+    } finally {
+        progressDone();
+    }
+    try { depsReport = JSON.parse(await CheckDepsJSON()); } catch { /* ignore */ }
+    if (res?.ok) {
+        if (silent) {
+            const miss = missingOptional(depsReport || {});
+            toast(res.message || '依赖已自动安装完成', 'ok');
+            // 可选依赖缺失时给个轻量提示，不阻塞
+            if (miss.length) {
+                showOptionalDepsTip(miss);
+            }
+        } else {
+            toast(res.message || '依赖已安装完成', 'ok');
+        }
+    } else {
+        toast(`依赖安装失败：${res?.message || '未知错误'}`, 'err');
+    }
+    return res;
+}
+
+/** 可选依赖缺失的提示条（不强制安装） */
+function showOptionalDepsTip(miss: any[]) {
+    if (document.getElementById('deps-opt-tip')) return;
+    const bar = document.createElement('div');
+    bar.id = 'deps-opt-tip';
+    bar.className = 'restart-bar deps-banner';
+    bar.innerHTML = `
+        <span>可选工具未安装：${escapeHtml(miss.map((m) => m.name).join('、'))}（不装也能用，装后对应功能更完整）</span>
+        <button class="btn btn-sm" id="deps-opt-install">安装</button>
+        <button class="btn btn-sm" id="deps-opt-later">忽略</button>`;
+    const host = document.getElementById('app') || document.body;
+    host.appendChild(bar);
+    requestAnimationFrame(() => bar.classList.add('show'));
+    bar.querySelector('#deps-opt-install')!.addEventListener('click', async () => {
+        bar.remove();
+        await installDepsNow(true, true);
+    });
+    bar.querySelector('#deps-opt-later')!.addEventListener('click', () => bar.remove());
+}
+
+/** 关于与更新弹窗中的运行依赖区块 */
+function depsSectionHtml(report: any): string {
+    const all: any[] = Array.isArray(report?.all) ? report.all : [];
+    if (!all.length) return '';
+    const missReq = missingRequired(report);
+    const missOpt = missingOptional(report);
+    return `
+        <div class="upd-section">
+            <div class="upd-section-title">
+                运行依赖
+                ${missReq.length ? '<span class="pill pill-bad">缺少必需依赖</span>' : '<span class="pill pill-ok">必需依赖完整</span>'}
+                ${missOpt.length ? `<span class="pill pill-off">可选缺少 ${missOpt.length}</span>` : ''}
+            </div>
+            <div class="deps-list">
+                ${all.map((d) => `
+                    <div class="deps-item ${d.missing ? (d.required ? 'is-miss-req' : 'is-miss-opt') : 'is-ok'}">
+                        <span class="deps-dot"></span>
+                        <span class="deps-name">${escapeHtml(d.name)}</span>
+                        <span class="deps-desc">${escapeHtml(d.desc || '')}</span>
+                        <span class="deps-state">${d.missing ? (d.required ? '缺失' : '未安装（可选）') : '已安装'}</span>
+                    </div>`).join('')}
+            </div>
+            ${(missReq.length || missOpt.length) ? `
+            <div class="upd-actions">
+                ${missReq.length ? `<button class="btn btn-solid btn-sm" id="upd-deps-req">一键安装缺失依赖${missReq.length > 1 ? `（${missReq.length} 项）` : ''}</button>` : ''}
+                ${missOpt.length ? `<button class="btn btn-sm" id="upd-deps-opt">安装可选工具</button>` : ''}
+            </div>` : ''}
+        </div>`;
+}
+
+/* ============================================================
    版本、更新日志与新版本检测 / 自动更新
    ============================================================ */
 const UPDATE_SKIP_KEY = 'nettune-skip-version';
@@ -400,6 +549,7 @@ async function openUpdateModal(updateResult: any = null, errorMsg = '') {
         updateInfo = info;
         markUpdateBadge();
     } catch { /* ignore */ }
+    try { depsReport = JSON.parse(await CheckDepsJSON()); } catch { /* ignore */ }
     const cur = vinfo.version === 'dev' ? 'dev' : 'v' + vinfo.version;
     const latest = info?.latest ? 'v' + info.latest : '—';
     const hasUpdate = !!info?.hasUpdate;
@@ -434,6 +584,8 @@ async function openUpdateModal(updateResult: any = null, errorMsg = '') {
                 <button class="btn btn-solid btn-sm" id="upd-restart">立即重启</button>
             </div>` : ''}
             ${errorMsg ? `<div class="error-box" style="margin-top:8px">${svg(IC.alert, 'ico ico-14')}<div><b>更新失败</b> — ${escapeHtml(errorMsg)}</div></div>` : ''}
+
+            ${depsSectionHtml(depsReport)}
 
             ${hasUpdate && info?.notes ? `
             <div class="upd-section">
@@ -485,6 +637,14 @@ async function openUpdateModal(updateResult: any = null, errorMsg = '') {
     });
     bind('upd-release', () => { void OpenURL(info?.url || 'https://github.com/dcrzsy/nettune/releases'); });
     bind('upd-restart', () => { void restartApp(); });
+    bind('upd-deps-req', async () => {
+        await installDepsNow(false, false);
+        void openUpdateModal();
+    });
+    bind('upd-deps-opt', async () => {
+        await installDepsNow(true, false);
+        void openUpdateModal();
+    });
     const auto = document.getElementById('upd-auto') as HTMLInputElement | null;
     if (auto) {
         auto.addEventListener('change', () => {
@@ -604,6 +764,8 @@ function buildShell() {
 
     // 加载版本号，并在后台检查更新
     void initVersionAndUpdate();
+    // 启动时检查运行依赖，缺失则自动安装
+    void initDepsCheck();
 
     // 自适应缩放：窗口大小变化时自动调整
     applyAutoZoom();

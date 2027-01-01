@@ -3,6 +3,8 @@
 
 export function ApplyUpdateJSON():Promise<string>;
 
+export function CheckDepsJSON():Promise<string>;
+
 export function CheckUpdateJSON():Promise<string>;
 
 export function ConnectWiFi(arg1:string,arg2:string):Promise<string>;
@@ -48,6 +50,8 @@ export function GetWiFiScan():Promise<string>;
 export function GetWiFiScanJSON():Promise<string>;
 
 export function IfaceStatsJSON():Promise<string>;
+
+export function InstallDepsJSON(arg1:boolean):Promise<string>;
 
 export function IsRoot():Promise<boolean>;
 

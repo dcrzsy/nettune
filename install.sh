@@ -41,6 +41,87 @@ fi
 
 echo "==> 安装范围: ${SCOPE}"
 echo "==> 安装目录: ${INSTALL_DIR}"
+
+# ---------- 自动安装运行依赖（仅系统安装时；SKIP_DEPS=1 可跳过） ----------
+install_deps() {
+    [ "${SKIP_DEPS:-0}" = "1" ] && return 0
+    [ "$EUID" -eq 0 ] || return 0
+    local pm="" pkgs=() missing=()
+    for p in apt-get dnf pacman zypper; do command -v "$p" >/dev/null 2>&1 && pm="$p" && break; done
+    [ -n "$pm" ] || return 0
+
+    # GUI 运行库
+    if ! ldconfig -p 2>/dev/null | grep -q 'libwebkit2gtk-4\.[01]'; then
+        case "$pm" in
+            apt-get) pkgs+=("libwebkit2gtk-4.1-0") ;;
+            dnf) pkgs+=("webkit2gtk4.1") ;;
+            pacman) pkgs+=("webkit2gtk-4.1") ;;
+            zypper) pkgs+=("libwebkit2gtk-4_1-0") ;;
+        esac
+    fi
+    if ! ldconfig -p 2>/dev/null | grep -q 'libgtk-3\.so'; then
+        case "$pm" in
+            apt-get) pkgs+=("libgtk-3-0") ;;
+            dnf) pkgs+=("gtk3") ;;
+            pacman) pkgs+=("gtk3") ;;
+            zypper) pkgs+=("libgtk-3-0") ;;
+        esac
+    fi
+    # 常用命令行工具（含 /usr/sbin 等不在普通用户 PATH 里的位置）
+    for bin in pkexec nmcli ip ping iw dig traceroute whois; do
+        if command -v "$bin" >/dev/null 2>&1 || [ -x "/usr/sbin/$bin" ] || [ -x "/sbin/$bin" ]; then
+            continue
+        fi
+        missing+=("$bin")
+    done
+    if [ ${#missing[@]} -gt 0 ]; then
+        for bin in "${missing[@]}"; do
+            case "$pm:$bin" in
+                apt-get:pkexec) pkgs+=("policykit-1") ;;
+                *:pkexec) pkgs+=("polkit") ;;
+                apt-get:nmcli) pkgs+=("network-manager") ;;
+                dnf:nmcli|zypper:nmcli) pkgs+=("NetworkManager") ;;
+                pacman:nmcli) pkgs+=("networkmanager") ;;
+                apt-get:ip|pacman:ip|zypper:ip) pkgs+=("iproute2") ;;
+                dnf:ip) pkgs+=("iproute") ;;
+                apt-get:ping) pkgs+=("iputils-ping") ;;
+                *:ping) pkgs+=("iputils") ;;
+                *:iw) pkgs+=("iw") ;;
+                apt-get:dig) pkgs+=("dnsutils") ;;
+                dnf:dig|zypper:dig) pkgs+=("bind-utils") ;;
+                pacman:dig) pkgs+=("bind") ;;
+                *:traceroute) pkgs+=("traceroute") ;;
+                *:whois) pkgs+=("whois") ;;
+            esac
+        done
+    fi
+    # 去重
+    local uniq=()
+    for x in "${pkgs[@]:-}"; do
+        [ -n "$x" ] || continue
+        case " ${uniq[*]:-} " in *" $x "*) ;; *) uniq+=("$x") ;; esac
+    done
+    [ ${#uniq[@]} -gt 0 ] || return 0
+
+    echo "==> 检测到缺少运行依赖，正在自动安装: ${uniq[*]}"
+    local rc=0
+    case "$pm" in
+        apt-get)
+            apt-get update -qq >/dev/null 2>&1 || true
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${uniq[@]}" || rc=$?
+            ;;
+        dnf) dnf install -y "${uniq[@]}" || rc=$? ;;
+        pacman) pacman -S --noconfirm --needed "${uniq[@]}" || rc=$? ;;
+        zypper) zypper --non-interactive install "${uniq[@]}" || rc=$? ;;
+    esac
+    if [ "$rc" -ne 0 ]; then
+        echo "[警告] 部分依赖安装失败（退出码 ${rc}），可稍后手动安装：${uniq[*]}"
+    else
+        echo "==> 依赖安装完成"
+    fi
+}
+install_deps
+
 mkdir -p "${INSTALL_DIR}"
 
 # CLI

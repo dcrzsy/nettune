@@ -199,8 +199,8 @@ Section: net
 Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
-Depends: libgtk-3-0, libwebkit2gtk-4.1-0
-Recommends: network-manager, iproute2, iputils-ping, dnsutils, traceroute, whois, iw, policykit-1
+Depends: libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37, iproute2, iputils-ping, policykit-1 | pkexec
+Recommends: network-manager, dnsutils, traceroute, whois, iw, systemd-resolved
 Maintainer: dcrzsy <zhaoziqiang@desmart.com.cn>
 Homepage: https://github.com/dcrzsy/nettune
 Description: NetTune - Linux 网络诊断与调优工具（CLI + GUI）

@@ -1,5 +1,17 @@
 # 更新日志
 
+## 1.2.0 - 2026-01-02
+
+### 新增
+- 依赖自动安装：
+  - GUI 启动时自动检查运行依赖（WebKitGTK、GTK3、pkexec、NetworkManager、iproute2、ping 等），发现缺失自动用系统包管理器安装，无需用户手工装包
+  - 普通用户运行时给出「一键安装」入口，可一键以管理员身份重开完成安装
+  - `install.sh` 在系统安装时自动检测并安装缺失的系统依赖（支持 apt / dnf / pacman / zypper，`SKIP_DEPS=1` 可跳过）
+  - 新增命令行 `nettune deps`（`--apply` 安装缺失依赖，`--all` 连同 dig / traceroute / whois 等可选工具一起装）
+  - 「关于与更新」弹窗展示运行依赖状态，可单独安装必需依赖或可选工具
+- `.deb` 依赖声明补全：必需依赖 `libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37`、`libgtk-3-0 | libgtk-3-0t64`、`policykit-1 | pkexec`、`iproute2`、`iputils-ping`；推荐安装 NetworkManager、iw、dnsutils、traceroute、whois 等
+
+
 ## 1.1.0 - 2026-01-02
 
 ### 新增

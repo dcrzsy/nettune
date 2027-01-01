@@ -6,6 +6,10 @@ export function ApplyUpdateJSON() {
   return window['go']['main']['App']['ApplyUpdateJSON']();
 }
 
+export function CheckDepsJSON() {
+  return window['go']['main']['App']['CheckDepsJSON']();
+}
+
 export function CheckUpdateJSON() {
   return window['go']['main']['App']['CheckUpdateJSON']();
 }
@@ -96,6 +100,10 @@ export function GetWiFiScanJSON() {
 
 export function IfaceStatsJSON() {
   return window['go']['main']['App']['IfaceStatsJSON']();
+}
+
+export function InstallDepsJSON(arg1) {
+  return window['go']['main']['App']['InstallDepsJSON'](arg1);
 }
 
 export function IsRoot() {

@@ -50,6 +50,8 @@ jobs:
           VER="${GITHUB_REF_NAME#v}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then VER="0.0.0-dev"; fi
           VERSION="${VER}" ./packaging/build-deb.sh
+          # 额外提供不带版本号的固定文件名，方便通过 releases/latest/download 直接下载安装
+          cp dist/nettune_${VER}_amd64.deb dist/nettune_amd64.deb
 
       - name: Package install bundle
         run: |
@@ -70,6 +72,7 @@ jobs:
           path: |
             dist/nettune-linux-x64.tar.gz
             dist/nettune_*.deb
+            dist/nettune_amd64.deb
             build/nettune
             gui/build/bin/nettune-gui
 
@@ -82,5 +85,6 @@ jobs:
           files: |
             dist/nettune-linux-x64.tar.gz
             dist/nettune_*.deb
+            dist/nettune_amd64.deb
             build/nettune
             gui/build/bin/nettune-gui

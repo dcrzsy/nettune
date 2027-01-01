@@ -31,11 +31,15 @@
 
 ### 方式一：`.deb` 安装包（Debian / Ubuntu / Mint，推荐）
 
-在 [Releases](https://github.com/dcrzsy/nettune/releases) 页面下载 `nettune_<版本>_amd64.deb`，然后：
+在 [Releases](https://github.com/dcrzsy/nettune/releases) 页面下载 `nettune_<版本>_amd64.deb`，或者直接用一行命令安装最新版：
 
 ```bash
-sudo apt install ./nettune_1.0.0_amd64.deb
+# 下载最新版并安装（Debian / Ubuntu / Mint）
+curl -fL -o /tmp/nettune.deb https://github.com/dcrzsy/nettune/releases/latest/download/nettune_amd64.deb
+sudo apt install /tmp/nettune.deb
 ```
+
+也可以下载指定版本的 `.deb` 后 `sudo apt install ./nettune_1.0.1_amd64.deb`。
 
 安装完成后：
 - 命令行：直接运行 `nettune`（例如 `nettune check`、`nettune wifi-analysis`）

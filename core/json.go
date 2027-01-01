@@ -2,7 +2,6 @@ package core
 
 import (
 	"encoding/json"
-	"sync"
 	"fmt"
 	"io"
 	"net"
@@ -12,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -418,16 +418,16 @@ func PublicIPDetailJSON() string {
 
 // SpeedTestResult 下载测速结果（含延迟与抖动）
 type SpeedTestResult struct {
-	OK         bool    `json:"ok"`
-	URL        string  `json:"url"`
-	SizeMB     float64 `json:"sizeMB"`
-	Seconds    float64 `json:"seconds"`
-	Mbps       float64 `json:"mbps"`
-	LatencyMs  float64 `json:"latencyMs"`
-	JitterMs   float64 `json:"jitterMs"`
-	Loss       string  `json:"loss"`
-	LatencyTo  string  `json:"latencyTo"`
-	Error      string  `json:"error,omitempty"`
+	OK        bool    `json:"ok"`
+	URL       string  `json:"url"`
+	SizeMB    float64 `json:"sizeMB"`
+	Seconds   float64 `json:"seconds"`
+	Mbps      float64 `json:"mbps"`
+	LatencyMs float64 `json:"latencyMs"`
+	JitterMs  float64 `json:"jitterMs"`
+	Loss      string  `json:"loss"`
+	LatencyTo string  `json:"latencyTo"`
+	Error     string  `json:"error,omitempty"`
 }
 
 // RunSpeedTestResult 执行下载测速并返回结构化结果

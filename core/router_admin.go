@@ -33,7 +33,8 @@ func routerClient(timeout time.Duration) *http.Client {
 		Timeout: timeout,
 		Jar:     jar,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+			// 路由器管理页普遍使用自签名证书，这里必须跳过校验
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec
 		},
 		// 不允许自动跳转到外网
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -116,7 +117,8 @@ func zteLogin(c *http.Client, base, user, pass string) error {
 	if loginToken == "" {
 		loginToken = "0"
 	}
-	randNum := strconv.Itoa(rand.Intn(90000000) + 10000000)
+	// ZTE 登录协议要求随机数，非加密用途
+	randNum := strconv.Itoa(rand.Intn(90000000) + 10000000) //nolint:gosec
 	sum := sha256.Sum256([]byte(pass + randNum))
 	pwHash := hex.EncodeToString(sum[:])
 

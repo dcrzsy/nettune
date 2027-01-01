@@ -66,6 +66,6 @@ func printKV(key, value string, indent int) {
 func confirm(prompt string) bool {
 	fmt.Printf("%s [y/N]: ", prompt)
 	var answer string
-	fmt.Scanln(&answer)
+	_, _ = fmt.Scanln(&answer)
 	return strings.ToLower(strings.TrimSpace(answer)) == "y"
 }

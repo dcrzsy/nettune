@@ -1,0 +1,56 @@
+# golangci-lint 配置（CI 使用；本地可执行 golangci-lint run ./... 与 golangci-lint run ./core/...）
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  disable-all: true
+  enable:
+    - govet
+    - errcheck
+    - staticcheck
+    - unused
+    - ineffassign
+    - misspell
+    - gofmt
+    - goimports
+    - gosec
+    - bodyclose
+    - rowserrcheck
+
+# 说明：noctx 未启用——本工具的所有 HTTP 请求都带 Client.Timeout，且多为一次性探测请求，
+# 不使用 context 传播取消以保持代码简洁（如需启用请先补齐 context 参数）。
+linters-settings:
+  gofmt:
+    simplify: true
+  goimports:
+    local-prefixes: nettune
+  errcheck:
+    # 这些调用失败不影响核心流程，显式忽略
+    exclude-functions:
+      - (*os.File).Close
+      - (io.Closer).Close
+  gosec:
+    excludes:
+      - G104 # 未检查错误（由 errcheck 负责）
+      - G304 # 文件路径来自内部/用户输入，属工具类软件的预期行为
+      - G204 # 调用系统命令是本工具的核心功能
+
+issues:
+  exclude-rules:
+    # 测试文件允许较宽松
+    - path: _test\.go
+      linters:
+        - gosec
+        - errcheck
+    # GUI 绑定层大量一次性忽略错误属预期
+    - path: gui/app\.go
+      linters:
+        - errcheck
+    # 旧的 core 辅助文件（与 CLI/GUI 共存）暂不强制
+    - path: core/(info|extras|json|reset|wifi)\.go
+      linters:
+        - errcheck
+        - gosec
+  max-issues-per-linter: 0
+  max-same-issues: 0

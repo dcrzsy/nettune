@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -48,13 +47,13 @@ func PrintWiFiPassword(ssid string) {
 		return
 	}
 	// 尝试直接获取密码
-	code, stdout, stderr := runCmd("nmcli", "-s", "-g", "802-11-wireless-security.psk", "connection", "show", ssid)
+	code, stdout, _ := runCmd("nmcli", "-s", "-g", "802-11-wireless-security.psk", "connection", "show", ssid)
 	if code == 0 && strings.TrimSpace(stdout) != "" {
 		fmt.Printf("  密码: %s\n", strings.TrimSpace(stdout))
 		return
 	}
 	// 失败则回退到完整输出并解析
-	code, stdout, stderr = runCmd("nmcli", "-s", "connection", "show", ssid)
+	code, stdout, stderr := runCmd("nmcli", "-s", "connection", "show", ssid)
 	if code != 0 {
 		fmt.Fprintln(os.Stderr, stderr)
 		return
@@ -247,11 +246,4 @@ func ScanOpenWiFiPasswordFiles() {
 	if !found {
 		fmt.Println("  未找到保存的 WiFi 密码")
 	}
-}
-
-func readLine(prompt string) string {
-	fmt.Print(prompt)
-	reader := bufio.NewReader(os.Stdin)
-	text, _ := reader.ReadString('\n')
-	return strings.TrimSpace(text)
 }

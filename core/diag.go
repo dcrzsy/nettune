@@ -58,7 +58,7 @@ type Diagnosis struct {
 const (
 	diagGroupLink = "基础链路"
 	diagGroupDNS  = "域名解析"
-	diagGroupWAN  = "外网连通"
+	diagGroupWAN  = "外网连通" //nolint:gosec // 分组标题，非凭据
 	diagGroupApp  = "应用层"
 	diagGroupEnv  = "代理与安全"
 )
@@ -341,7 +341,7 @@ func httpProbe(rawURL string, timeout time.Duration) httpProbeResult {
 		return res
 	}
 	defer resp.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
 	res.Status = resp.StatusCode
 	res.LatencyMs = time.Since(start).Milliseconds()
 	res.FinalURL = resp.Request.URL.String()
@@ -434,8 +434,14 @@ func RunDiagnosis() Diagnosis {
 		add(DiagItem{
 			Group: diagGroupLink, Name: "默认路由", Status: "warn",
 			Summary: fmt.Sprintf("存在 %d 条默认路由（多出口）", len(routes)),
-			Detail:  strings.Join(func() []string { var s []string; for _, r := range routes { s = append(s, r.Raw) }; return s }(), "\n"),
-			Extra:   map[string]string{"出口网卡": gw.Iface, "网关": gw.Gateway, "Metric": gw.Metric},
+			Detail: strings.Join(func() []string {
+				var s []string
+				for _, r := range routes {
+					s = append(s, r.Raw)
+				}
+				return s
+			}(), "\n"),
+			Extra: map[string]string{"出口网卡": gw.Iface, "网关": gw.Gateway, "Metric": gw.Metric},
 		})
 	} else {
 		add(DiagItem{
@@ -1157,36 +1163,36 @@ func buildDiagRemedies(d *Diagnosis, gw Gateway, gwOK bool, dnsFail bool, wanAny
 	if itemStatus(all, "IP 配置") == "fail" {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "IP 地址异常",
-			Reason:   "未拿到有效 IP 或拿到 169.254.x.x 自动地址，说明 DHCP 未响应。续期 DHCP 租约或重启网络服务。",
-			Steps:    []string{"renewdhcp", "restartnm"},
+			Reason: "未拿到有效 IP 或拿到 169.254.x.x 自动地址，说明 DHCP 未响应。续期 DHCP 租约或重启网络服务。",
+			Steps:  []string{"renewdhcp", "restartnm"},
 		})
 	}
 	if itemStatus(all, "出口网卡") == "fail" {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "出口网卡链路异常",
-			Reason:   "网卡未 UP 或无物理链路。检查网线/WiFi 连接，必要时重启网卡。",
-			Steps:    []string{"resetiface"},
+			Reason: "网卡未 UP 或无物理链路。检查网线/WiFi 连接，必要时重启网卡。",
+			Steps:  []string{"resetiface"},
 		})
 	}
 	if itemStatus(all, "网关可达性") == "fail" {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "默认网关不可达",
-			Reason:   "网络层到不了路由器。核对接线/WiFi 信号，然后续期 DHCP 并重启网卡。",
-			Steps:    []string{"renewdhcp", "resetiface"},
+			Reason: "网络层到不了路由器。核对接线/WiFi 信号，然后续期 DHCP 并重启网卡。",
+			Steps:  []string{"renewdhcp", "resetiface"},
 		})
 	}
 	if itemStatus(all, "路径 MTU") == "warn" {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "路径 MTU 小于 1500",
-			Reason:   "大包会被丢弃或分片，表现为部分网站能打开但加载慢/卡住。可临时调低网卡 MTU。",
-			Skip:     "普通上网若未遇到卡顿可忽略；如需处理：sudo ip link set dev " + orNA(gw.Iface) + " mtu 1400",
+			Reason: "大包会被丢弃或分片，表现为部分网站能打开但加载慢/卡住。可临时调低网卡 MTU。",
+			Skip:   "普通上网若未遇到卡顿可忽略；如需处理：sudo ip link set dev " + orNA(gw.Iface) + " mtu 1400",
 		})
 	}
 	if itemStatus(all, "默认路由") == "warn" {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "存在多条默认路由",
-			Reason:   "多出口（例如同时插网线 + WiFi 或 VPN）可能导致流量走错线路。可断开多余的连接再诊断。",
-			Skip:     "如果你确实需要多链路，可忽略。",
+			Reason: "多出口（例如同时插网线 + WiFi 或 VPN）可能导致流量走错线路。可断开多余的连接再诊断。",
+			Skip:   "如果你确实需要多链路，可忽略。",
 		})
 	}
 
@@ -1194,21 +1200,21 @@ func buildDiagRemedies(d *Diagnosis, gw Gateway, gwOK bool, dnsFail bool, wanAny
 	if itemStatus(all, "DNS 配置") == "fail" || dnsFail || itemStatus(all, "DNS 服务器可达") == "fail" {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "DNS 解析异常",
-			Reason:   "DNS 服务器不可用或没有配置。先刷新 DNS 缓存，再重启网络服务；仍不行请手动指定公共 DNS（223.5.5.5）。",
-			Steps:    []string{"flushdns", "restartnm"},
+			Reason: "DNS 服务器不可用或没有配置。先刷新 DNS 缓存，再重启网络服务；仍不行请手动指定公共 DNS（223.5.5.5）。",
+			Steps:  []string{"flushdns", "restartnm"},
 		})
 	} else if itemStatus(all, "DNS 服务器可达") == "warn" {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "部分 DNS 服务器无响应",
-			Reason:   "列表里有 DNS 服务器超时，可能导致部分域名解析慢或失败。可刷新 DNS 缓存或移除失效 DNS。",
-			Steps:    []string{"flushdns"},
+			Reason: "列表里有 DNS 服务器超时，可能导致部分域名解析慢或失败。可刷新 DNS 缓存或移除失效 DNS。",
+			Steps:  []string{"flushdns"},
 		})
 	}
 	if itemStatus(all, "hosts 文件") == "warn" || itemStatus(all, "解析结果检查") == "warn" {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "域名解析结果异常",
-			Reason:   "hosts 或 DNS 返回了异常地址（内网/环回/0.0.0.0）。检查 /etc/hosts 或关闭广告过滤/DNS 劫持软件。",
-			Skip:     "可忽略观察，不自动修改 hosts。",
+			Reason: "hosts 或 DNS 返回了异常地址（内网/环回/0.0.0.0）。检查 /etc/hosts 或关闭广告过滤/DNS 劫持软件。",
+			Skip:   "可忽略观察，不自动修改 hosts。",
 		})
 	}
 
@@ -1216,20 +1222,20 @@ func buildDiagRemedies(d *Diagnosis, gw Gateway, gwOK bool, dnsFail bool, wanAny
 	if !wanAny && !tcpAny {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "外网完全不可达",
-			Reason:   "网关若正常，说明上游路由/运营商或出口防火墙有问题。尝试重启网络服务或重新拨号。",
-			Steps:    []string{"restartnm", "renewdhcp"},
+			Reason: "网关若正常，说明上游路由/运营商或出口防火墙有问题。尝试重启网络服务或重新拨号。",
+			Steps:  []string{"restartnm", "renewdhcp"},
 		})
 	} else if wanAny && !tcpAny {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "外网 TCP 全部不通",
-			Reason:   "ICMP 可达但 TCP 不通，可能是出口防火墙或代理软件拦截。检查安全软件/代理设置。",
-			Skip:     "如仅 ICMP 被屏蔽不影响上网，可忽略。",
+			Reason: "ICMP 可达但 TCP 不通，可能是出口防火墙或代理软件拦截。检查安全软件/代理设置。",
+			Skip:   "如仅 ICMP 被屏蔽不影响上网，可忽略。",
 		})
 	} else if !wanAny && tcpAny {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "ICMP 全部被屏蔽",
-			Reason:   "ping 不通但 TCP 正常，绝大多数是目标/运营商屏蔽 ICMP，不是本机故障。",
-			Skip:     "无需修复，以 HTTP/HTTPS 检测结果为准。",
+			Reason: "ping 不通但 TCP 正常，绝大多数是目标/运营商屏蔽 ICMP，不是本机故障。",
+			Skip:   "无需修复，以 HTTP/HTTPS 检测结果为准。",
 		})
 	}
 
@@ -1237,22 +1243,22 @@ func buildDiagRemedies(d *Diagnosis, gw Gateway, gwOK bool, dnsFail bool, wanAny
 	if httpsTotal > 0 && httpsOK == 0 && tlsIssue {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "HTTPS 证书校验失败",
-			Reason:   "所有 HTTPS 都因证书失败：最常见是系统时间偏差过大，其次是代理/安全软件做了 SSL 劫持。",
-			Skip:     "先核对系统时间（设置 → 日期与时间），再检查代理软件。",
+			Reason: "所有 HTTPS 都因证书失败：最常见是系统时间偏差过大，其次是代理/安全软件做了 SSL 劫持。",
+			Skip:   "先核对系统时间（设置 → 日期与时间），再检查代理软件。",
 		})
 	}
 	if skew != nil && *skew > 5*time.Minute {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "系统时间偏差过大",
-			Reason:   "时间偏差 " + fmt.Sprintf("%.0f 分钟", skew.Minutes()) + "，会导致证书校验失败、登录失败。请校准系统时间（timedatectl set-ntp true）。",
-			Skip:     "此操作不自动执行，请在系统设置里同步时间。",
+			Reason: "时间偏差 " + fmt.Sprintf("%.0f 分钟", skew.Minutes()) + "，会导致证书校验失败、登录失败。请校准系统时间（timedatectl set-ntp true）。",
+			Skip:   "此操作不自动执行，请在系统设置里同步时间。",
 		})
 	}
 	if httpsTotal > 0 && httpsOK > 0 && httpsOK < httpsTotal {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "部分 HTTPS 目标不可达",
-			Reason:   "部分网站访问失败而其他正常，通常是目标侧被屏蔽（企业内网常见）或 IPv6 异常，不一定是本机故障。",
-			Skip:     "可忽略；若某个特定网站需要访问，检查该站点网络策略。",
+			Reason: "部分网站访问失败而其他正常，通常是目标侧被屏蔽（企业内网常见）或 IPv6 异常，不一定是本机故障。",
+			Skip:   "可忽略；若某个特定网站需要访问，检查该站点网络策略。",
 		})
 	}
 
@@ -1260,15 +1266,15 @@ func buildDiagRemedies(d *Diagnosis, gw Gateway, gwOK bool, dnsFail bool, wanAny
 	if itemStatus(all, "代理配置") == "fail" {
 		out = append(out, DiagRemedy{
 			Severity: "fail", Problem: "系统代理不可达",
-			Reason:   "系统配置了代理环境变量指向的地址连不上，会导致所有联网程序超时。打开代理软件或删除代理配置（/etc/environment、~/.bashrc 里的 http_proxy）。",
-			Skip:     "代理配置不自动清除，请手动确认。",
+			Reason: "系统配置了代理环境变量指向的地址连不上，会导致所有联网程序超时。打开代理软件或删除代理配置（/etc/environment、~/.bashrc 里的 http_proxy）。",
+			Skip:   "代理配置不自动清除，请手动确认。",
 		})
 	}
 	if itemStatus(all, "IPv6") == "warn" {
 		out = append(out, DiagRemedy{
 			Severity: "warn", Problem: "IPv6 地址存在但不可达",
-			Reason:   "IPv6 黑洞会让支持 IPv6 的网站超时或加载慢。可在路由器修复 IPv6，或临时在系统设置中关闭 IPv6。",
-			Skip:     "可手动禁用该网卡 IPv6：sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1",
+			Reason: "IPv6 黑洞会让支持 IPv6 的网站超时或加载慢。可在路由器修复 IPv6，或临时在系统设置中关闭 IPv6。",
+			Skip:   "可手动禁用该网卡 IPv6：sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1",
 		})
 	}
 

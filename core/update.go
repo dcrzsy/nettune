@@ -472,7 +472,7 @@ func ApplyUpdate() UpdateResult {
 		res.Output = strings.TrimSpace(out + errOut)
 		if code != 0 {
 			code2, out2, errOut2 := runCmdTimeout(120*time.Second, "dpkg", "-i", dest)
-			res.Output += "\n" + strings.TrimSpace(out2 + errOut2)
+			res.Output += "\n" + strings.TrimSpace(out2+errOut2)
 			if code2 != 0 {
 				res.Message = "安装更新失败（dpkg 退出码 " + strconv.Itoa(code2) + "）"
 				return res
@@ -569,7 +569,10 @@ func copyFileAtomic(src, dst string, mode os.FileMode) error {
 		return err
 	}
 	out.Close()
-	os.Chmod(tmp, mode)
+	if err := os.Chmod(tmp, mode); err != nil {
+		os.Remove(tmp)
+		return err
+	}
 	return os.Rename(tmp, dst)
 }
 
@@ -594,9 +597,9 @@ func ApplyUpdateJSON() string {
 // VersionInfoJSON 返回当前版本与更新日志
 func VersionInfoJSON() string {
 	return ToJSON(map[string]interface{}{
-		"version":    Version,
+		"version":     Version,
 		"installMode": DetectInstallMode(),
-		"changelog":  ParseChangelog(),
+		"changelog":   ParseChangelog(),
 	})
 }
 

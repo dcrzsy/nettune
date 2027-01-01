@@ -20,10 +20,10 @@ type DepItem struct {
 
 // DepsReport 依赖检查结果
 type DepsReport struct {
-	PM       string    `json:"pm"` // apt | dnf | pacman | zypper | ""
-	Ready    bool      `json:"ready"`
-	Missing  []DepItem `json:"missing"`
-	All      []DepItem `json:"all"`
+	PM      string    `json:"pm"` // apt | dnf | pacman | zypper | ""
+	Ready   bool      `json:"ready"`
+	Missing []DepItem `json:"missing"`
+	All     []DepItem `json:"all"`
 }
 
 // DepsInstallResult 依赖安装结果
@@ -174,7 +174,9 @@ func depsSpecs() []depSpec {
 		},
 		{
 			Key: "traceroute", Name: "traceroute / tracepath", Desc: "路由追踪", Required: false,
-			Check: func() bool { return hasCmd("traceroute") || fileExists("/usr/sbin/traceroute") || hasCmd("tracepath") || fileExists("/usr/bin/tracepath") },
+			Check: func() bool {
+				return hasCmd("traceroute") || fileExists("/usr/sbin/traceroute") || hasCmd("tracepath") || fileExists("/usr/bin/tracepath")
+			},
 			Pkgs: map[string][]string{
 				"apt":    {"traceroute"},
 				"dnf":    {"traceroute"},

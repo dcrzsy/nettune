@@ -11,8 +11,71 @@ permissions:
   contents: write
 
 jobs:
+  quality:
+    name: Quality (fmt / vet / lint / test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Check gofmt
+        run: |
+          files=$(gofmt -l main.go core gui)
+          if [ -n "$files" ]; then
+            echo "以下文件未按 gofmt 格式化，请执行 gofmt -w："
+            echo "$files"
+            exit 1
+          fi
+
+      - name: go vet
+        run: |
+          go vet ./...
+          (cd core && go vet ./...)
+          (cd gui && go vet ./...)
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64.8
+          args: --timeout=5m
+
+      - name: golangci-lint (core)
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64.8
+          working-directory: core
+          args: --timeout=5m
+
+      - name: golangci-lint (gui)
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64.8
+          working-directory: gui
+          args: --timeout=5m
+
+      - name: Unit tests
+        run: |
+          (cd core && go test -race -cover ./...)
+          go test ./...
+          (cd gui && go test ./...)
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Frontend typecheck
+        working-directory: gui/frontend
+        run: |
+          npm ci
+          npm run typecheck
+
   build:
     name: Build (linux/amd64)
+    needs: quality
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

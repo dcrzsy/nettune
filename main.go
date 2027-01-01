@@ -3,10 +3,11 @@ package main
 import (
 	"flag"
 	"fmt"
-	"nettune/core"
 	"os"
 	"strconv"
 	"strings"
+
+	"nettune/core"
 )
 
 func main() {
@@ -27,28 +28,28 @@ func main() {
 		iface := fs.String("iface", "", "指定操作的网卡名称")
 		backup := fs.Bool("backup", false, "在执行前备份 /etc/resolv.conf")
 		routes := fs.Bool("routes", false, "同时重置路由表（危险，默认跳过）")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.RunAllReset(*apply, *iface, *backup, !*routes)
 	case "flush-dns":
 		fs := flag.NewFlagSet("flush-dns", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.FlushDNS(*apply)
 	case "renew-dhcp":
 		fs := flag.NewFlagSet("renew-dhcp", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行")
 		iface := fs.String("iface", "", "指定网卡")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.RenewDHCP(*iface, *apply)
 	case "restart-net":
 		fs := flag.NewFlagSet("restart-net", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.RestartNetworkManager(*apply)
 	case "reset-iface":
 		fs := flag.NewFlagSet("reset-iface", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			fmt.Fprintln(os.Stderr, "[错误] 请指定网卡名称")
@@ -58,13 +59,13 @@ func main() {
 	case "reset-routes":
 		fs := flag.NewFlagSet("reset-routes", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.ResetRoutes(*apply)
 	case "wifi-list":
 		core.PrintWiFiList()
 	case "wifi-password":
 		fs := flag.NewFlagSet("wifi-password", flag.ExitOnError)
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			fmt.Fprintln(os.Stderr, "[错误] 请指定 WiFi 名称")
@@ -81,7 +82,7 @@ func main() {
 		fs := flag.NewFlagSet("wifi-connect", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行")
 		password := fs.String("password", "", "WiFi 密码（不指定则尝试使用已保存配置）")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			fmt.Fprintln(os.Stderr, "[错误] 请指定 WiFi 名称")
@@ -91,7 +92,7 @@ func main() {
 	case "wifi-disconnect":
 		fs := flag.NewFlagSet("wifi-disconnect", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			fmt.Fprintln(os.Stderr, "[错误] 请指定 WiFi 名称")
@@ -102,7 +103,7 @@ func main() {
 		core.PrintWiFiAnalysis()
 	case "wifi-priority":
 		fs := flag.NewFlagSet("wifi-priority", flag.ExitOnError)
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			core.PrintWiFiPriorities()
@@ -127,7 +128,7 @@ func main() {
 	case "wifi-optimize":
 		fs := flag.NewFlagSet("wifi-optimize", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "真正执行切换（默认只预览）")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.PrintWiFiOptimize(*apply)
 	case "speedtest":
 		core.RunSpeedTest()
@@ -136,7 +137,7 @@ func main() {
 	case "port-scan":
 		fs := flag.NewFlagSet("port-scan", flag.ExitOnError)
 		portStr := fs.String("ports", "", "要扫描的端口，用逗号分隔，默认扫描常用端口")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			fmt.Fprintln(os.Stderr, "[错误] 请指定目标主机")
@@ -160,7 +161,7 @@ func main() {
 		core.RunPortScan(args[0], ports)
 	case "trace":
 		fs := flag.NewFlagSet("trace", flag.ExitOnError)
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			fmt.Fprintln(os.Stderr, "[错误] 请指定目标主机")
@@ -171,7 +172,7 @@ func main() {
 		core.RunPublicIPDetail()
 	case "whois":
 		fs := flag.NewFlagSet("whois", flag.ExitOnError)
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		args := fs.Args()
 		if len(args) == 0 {
 			fmt.Fprintln(os.Stderr, "[错误] 请指定域名")
@@ -182,7 +183,7 @@ func main() {
 		fs := flag.NewFlagSet("deps", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "自动安装缺失的依赖（需要 root 权限）")
 		all := fs.Bool("all", false, "连同可选的 dig/traceroute/whois 等一起安装")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.RunDepsCLI(*apply, *all)
 	case "version", "--version":
 		core.PrintVersion()
@@ -191,7 +192,7 @@ func main() {
 	case "update":
 		fs := flag.NewFlagSet("update", flag.ExitOnError)
 		apply := fs.Bool("apply", false, "下载并安装最新版本（需要 root 权限）")
-		fs.Parse(os.Args[2:])
+		_ = fs.Parse(os.Args[2:])
 		core.RunUpdate(*apply)
 	case "-h", "--help", "help":
 		printUsage()
@@ -205,16 +206,28 @@ func main() {
 // cliLang 返回命令行语言：NETTUNE_LANG=en 或系统 LANG 为英文时用英文
 func cliLang() string {
 	if v := strings.ToLower(os.Getenv("NETTUNE_LANG")); v != "" {
-		if strings.HasPrefix(v, "zh") { return "zh" }
-		if strings.HasPrefix(v, "en") { return "en" }
+		if strings.HasPrefix(v, "zh") {
+			return "zh"
+		}
+		if strings.HasPrefix(v, "en") {
+			return "en"
+		}
 	}
 	if l := strings.ToLower(os.Getenv("LC_ALL")); l != "" {
-		if strings.HasPrefix(l, "zh") { return "zh" }
-		if strings.HasPrefix(l, "en") { return "en" }
+		if strings.HasPrefix(l, "zh") {
+			return "zh"
+		}
+		if strings.HasPrefix(l, "en") {
+			return "en"
+		}
 	}
 	if l := strings.ToLower(os.Getenv("LANG")); l != "" {
-		if strings.HasPrefix(l, "zh") { return "zh" }
-		if strings.HasPrefix(l, "en") { return "en" }
+		if strings.HasPrefix(l, "zh") {
+			return "zh"
+		}
+		if strings.HasPrefix(l, "en") {
+			return "en"
+		}
 	}
 	return "en"
 }
@@ -279,7 +292,6 @@ reset/wifi-connect/wifi-disconnect 选项:
   sudo nettune reset --apply --backup
   sudo nettune reset-iface eth0 --apply`)
 }
-
 
 func printUsageEN() {
 	fmt.Println(`Usage: nettune <command> [options]

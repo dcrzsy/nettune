@@ -200,6 +200,18 @@ nettune/
     └── build/bin/       # 构建产物
 ```
 
+## 参与开发
+
+欢迎贡献！开发环境、代码规范、提交约定、发布流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+```bash
+make help       # 查看常用开发命令
+make lint       # gofmt + go vet 检查
+make test       # 单元测试
+make typecheck  # 前端类型检查
+make build      # 构建 CLI + GUI
+```
+
 ## 说明
 
 - 修改类操作（网络重置、WiFi 连接/优化）默认只预览，加 `--apply` 才执行。

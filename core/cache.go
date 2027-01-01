@@ -47,9 +47,8 @@ func (c *ttlCache) set(key, val string) {
 }
 
 var (
-	widthCache     = newTTLCache(20 * time.Second)
-	publicIPCache  = newTTLCache(90 * time.Second)
-	wifiScanCache  = newTTLCache(1200 * time.Millisecond)
-	wifiListCache  = newTTLCache(1500 * time.Millisecond)
-	routerInfoCache = newTTLCache(30 * time.Second)
+	widthCache    = newTTLCache(20 * time.Second)
+	publicIPCache = newTTLCache(90 * time.Second)
+	wifiScanCache = newTTLCache(1200 * time.Millisecond)
+	wifiListCache = newTTLCache(1500 * time.Millisecond)
 )

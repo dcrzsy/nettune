@@ -2,7 +2,6 @@ package core
 
 import (
 	"encoding/json"
-	"sync"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 

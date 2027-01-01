@@ -17,7 +17,7 @@ func main() {
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:  "nettune-gui",
+		Title: "nettune-gui",
 		// 注意：本机 Xft.dpi=132（缩放 1.375），Wails 的尺寸单位是 CSS px。
 		// 原先 1024x768 在 HiDPI 下 CSS 视口只有 ~745px，导航会被挤压。
 		Width:     1180,

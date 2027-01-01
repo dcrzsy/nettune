@@ -24,12 +24,12 @@ import (
    ============================================================ */
 
 type TargetDNS struct {
-	Host     string   `json:"host"`
-	IPv4     []string `json:"ipv4"`
-	IPv6     []string `json:"ipv6"`
-	Ms       int64    `json:"ms"`
-	OK       bool     `json:"ok"`
-	Error    string   `json:"error,omitempty"`
+	Host  string   `json:"host"`
+	IPv4  []string `json:"ipv4"`
+	IPv6  []string `json:"ipv6"`
+	Ms    int64    `json:"ms"`
+	OK    bool     `json:"ok"`
+	Error string   `json:"error,omitempty"`
 }
 
 type PingInfo struct {
@@ -43,30 +43,30 @@ type PingInfo struct {
 }
 
 type TCPCheck struct {
-	Port   int   `json:"port"`
-	Open   bool  `json:"open"`
-	Ms     int64 `json:"ms"`
-	Err    string `json:"error,omitempty"`
+	Port int    `json:"port"`
+	Open bool   `json:"open"`
+	Ms   int64  `json:"ms"`
+	Err  string `json:"error,omitempty"`
 }
 
 type HTTPSummary struct {
-	RequestedURL string   `json:"requestedUrl"`
-	FinalURL     string   `json:"finalUrl"`
-	OK           bool     `json:"ok"`
-	Status       int      `json:"status"`
-	StatusText   string   `json:"statusText,omitempty"`
-	LatencyMs    int64    `json:"latencyMs"`
-	Redirects    []string `json:"redirects"`
-	Server       string   `json:"server,omitempty"`
-	ContentType  string   `json:"contentType,omitempty"`
-	TLSVersion   string   `json:"tlsVersion,omitempty"`
-	CertSubject  string   `json:"certSubject,omitempty"`
-	CertIssuer   string   `json:"certIssuer,omitempty"`
-	CertNotBefore string  `json:"certNotBefore,omitempty"`
-	CertNotAfter string   `json:"certNotAfter,omitempty"`
-	CertDaysLeft int      `json:"certDaysLeft,omitempty"`
-	CertErr      string   `json:"certErr,omitempty"`
-	Error        string   `json:"error,omitempty"`
+	RequestedURL  string   `json:"requestedUrl"`
+	FinalURL      string   `json:"finalUrl"`
+	OK            bool     `json:"ok"`
+	Status        int      `json:"status"`
+	StatusText    string   `json:"statusText,omitempty"`
+	LatencyMs     int64    `json:"latencyMs"`
+	Redirects     []string `json:"redirects"`
+	Server        string   `json:"server,omitempty"`
+	ContentType   string   `json:"contentType,omitempty"`
+	TLSVersion    string   `json:"tlsVersion,omitempty"`
+	CertSubject   string   `json:"certSubject,omitempty"`
+	CertIssuer    string   `json:"certIssuer,omitempty"`
+	CertNotBefore string   `json:"certNotBefore,omitempty"`
+	CertNotAfter  string   `json:"certNotAfter,omitempty"`
+	CertDaysLeft  int      `json:"certDaysLeft,omitempty"`
+	CertErr       string   `json:"certErr,omitempty"`
+	Error         string   `json:"error,omitempty"`
 }
 
 type TargetDiag struct {
@@ -120,7 +120,7 @@ func httpDetail(rawURL string, timeout time.Duration) HTTPSummary {
 		return res
 	}
 	defer resp.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
 	res.LatencyMs = time.Since(start).Milliseconds()
 	res.Status = resp.StatusCode
 	res.FinalURL = resp.Request.URL.String()
@@ -592,7 +592,9 @@ func whoisQueryTCP(server, query string, timeout time.Duration) (string, error) 
 		return "", err
 	}
 	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(timeout))
+	if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+		return "", err
+	}
 	if _, err := conn.Write([]byte(query + "\r\n")); err != nil {
 		return "", err
 	}
@@ -752,9 +754,7 @@ func LanScanJSON() string {
 			// 只处理 /24 或更小的网段；太大的网段按 /24 处理
 			ones, _ := ipnet.Mask.Size()
 			mask := net.CIDRMask(24, 32)
-			if ones < 24 {
-				ones = 24
-			} else {
+			if ones >= 24 {
 				mask = net.CIDRMask(ones, 32)
 			}
 			subnets = append(subnets, subnet{iface: name, ip: ip4, mask: mask})

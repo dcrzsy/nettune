@@ -29,15 +29,30 @@
 
 依赖：Linux 桌面环境（GUI 需要 `webkit2gtk-4.1`）；CLI 依赖常见系统命令，如 `ip`、`nmcli`、`ping`、`resolvectl`、`iw` 等（缺失时会给出提示）。
 
+### 方式一：下载发布包（推荐）
+
+在 [Releases](https://github.com/dcrzsy/nettune/releases) 页面下载最新版本：
+
+- `nettune-linux-x64.tar.gz`：完整安装包（CLI + GUI + install.sh）
+- `nettune` / `nettune-gui`：单独的可执行文件（可直接运行，不自动创建菜单项）
+
 ```bash
-git clone git@github.com:dcrzsy/nettune.git
-cd nettune
+tar -xzf nettune-linux-x64.tar.gz
+cd nettune-linux-x64
 
 # 推荐：安装到 /usr/local/bin，并配置好桌面启动项与免密提权规则
 sudo ./install.sh
 
 # 或仅安装到当前用户 ~/.local/bin
 ./install.sh
+```
+
+### 方式二：从源码构建安装
+
+```bash
+git clone git@github.com:dcrzsy/nettune.git
+cd nettune
+sudo ./install.sh     # 需要先构建好 nettune 与 gui/build/bin/nettune-gui
 ```
 
 以 root 安装时会写入 polkit 规则（`/etc/polkit-1/rules.d/50-nettune.rules`）与 sudoers 规则（`/etc/sudoers.d/nettune`）：安装时输入一次密码后，本机活动用户从菜单启动 GUI、执行重置类操作都不再反复询问密码。
@@ -82,6 +97,15 @@ nettune-gui        # 桌面菜单或命令行，按需请求一次管理员权�
 ```
 
 共五个页面：**WiFi**、**网络信息**、**连通诊断**、**小工具**、**网络重置**。
+
+## 自动发布
+
+推送 `v*` 标签（如 `v1.0.0`）会触发 GitHub Actions 自动构建 CLI 与 GUI，并创建 Release 附带 `nettune-linux-x64.tar.gz` 与单独二进制，可直接下载安装：
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
 
 ## 构建
 

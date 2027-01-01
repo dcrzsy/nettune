@@ -1,4 +1,4 @@
-name: Build
+name: Build & Release
 
 on:
   push:
@@ -7,47 +7,71 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  cli:
-    name: CLI (linux/amd64)
+  build:
+    name: Build (linux/amd64)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: false
-      - name: Build CLI
-        run: go build -o dist/nettune .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nettune-linux-amd64
-          path: dist/nettune
 
-  gui:
-    name: GUI (linux/amd64)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: gui/go.mod
-          cache: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - name: Install Wails
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+
       - name: Install webkit2gtk & build deps
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+
+      - name: Build CLI
+        run: |
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o build/nettune .
+
       - name: Build GUI
         working-directory: gui
         run: |
           export PATH="$HOME/go/bin:$PATH"
           wails build -tags webkit2_41
+
+      - name: Package install bundle
+        run: |
+          set -e
+          NAME="nettune-linux-x64"
+          rm -rf "dist/$NAME"
+          mkdir -p "dist/$NAME/gui/build/bin"
+          cp build/nettune "dist/$NAME/nettune"
+          cp gui/build/bin/nettune-gui "dist/$NAME/gui/build/bin/nettune-gui"
+          cp install.sh README.md LICENSE "dist/$NAME/"
+          chmod +x "dist/$NAME/nettune" "dist/$NAME/gui/build/bin/nettune-gui" "dist/$NAME/install.sh"
+          tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+          ls -lh dist/
+
       - uses: actions/upload-artifact@v4
         with:
-          name: nettune-gui-linux-amd64
-          path: gui/build/bin/nettune-gui
+          name: nettune-linux-x64
+          path: |
+            dist/nettune-linux-x64.tar.gz
+            build/nettune
+            gui/build/bin/nettune-gui
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: NetTune ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/nettune-linux-x64.tar.gz
+            build/nettune
+            gui/build/bin/nettune-gui

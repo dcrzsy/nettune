@@ -105,6 +105,37 @@ function toast(msg: string, kind: 'ok' | 'err' | 'info' = 'info') {
     }, 2600);
 }
 
+/** 顶栏进度条：异步操作进行中显示细进度条（不阻塞操作） */
+let progressCount = 0;
+let progressTimer: number | null = null;
+function progressStart() {
+    progressCount++;
+    const el = document.getElementById('top-progress');
+    if (!el) return;
+    el.classList.add('active');
+    el.style.setProperty('--p', '0%');
+    clearInterval(progressTimer as any);
+    let w = 0;
+    progressTimer = window.setInterval(() => {
+        // 缓动逼近 90%，等待真正完成
+        w += Math.max(0.6, (90 - w) * 0.12);
+        if (w > 90) w = 90;
+        el.style.setProperty('--p', w.toFixed(1) + '%');
+    }, 120);
+}
+function progressDone() {
+    progressCount = Math.max(0, progressCount - 1);
+    if (progressCount > 0) return;
+    const el = document.getElementById('top-progress');
+    if (!el) return;
+    clearInterval(progressTimer as any);
+    el.style.setProperty('--p', '100%');
+    setTimeout(() => {
+        el.classList.remove('active');
+        el.style.setProperty('--p', '0%');
+    }, 180);
+}
+
 /** 简单的数字滚动动画（仅用于实时数值展示） */
 function animateNumber(el: HTMLElement, to: number, digits = 1, unit = '') {
     const from = Number(el.dataset.val || '0');
@@ -175,6 +206,7 @@ async function runAction(
     opts: { skeleton?: boolean } = {},
 ) {
     if (btn) btn.disabled = true;
+    progressStart();
     const showSkeleton = opts.skeleton !== false && resultEl;
     if (showSkeleton) resultEl!.innerHTML = skeletonRows();
     try {
@@ -184,6 +216,7 @@ async function runAction(
         else alert('操作失败: ' + String(err));
     } finally {
         if (btn) btn.disabled = false;
+        progressDone();
     }
 }
 
@@ -304,6 +337,7 @@ function buildShell() {
                     </button>
                 </div>
             </header>
+            <div class="top-progress" id="top-progress"></div>
             <div class="content"><div class="page" id="page"></div></div>
         </main>
     `;
@@ -365,6 +399,32 @@ function applyFilter() {
     const countEl = document.getElementById('filter-count');
     if (countEl) countEl.textContent = q ? `匹配 ${shown} 项` : '';
 }
+
+// 全局快捷键：Alt+1..5 切换页面，Alt+R 刷新当前页；/ 聚焦筛选，Esc 清空筛选
+document.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    const pages = ['wifi', 'info', 'check', 'tools', 'reset'];
+    const idx = ['1', '2', '3', '4', '5'].indexOf(e.key);
+    if (idx >= 0) {
+        e.preventDefault();
+        const p = pages[idx];
+        document.querySelectorAll<HTMLButtonElement>('#nav .nav-item').forEach((b) => {
+            if (b.dataset.page === p) b.setAttribute('aria-current', 'page');
+            else b.removeAttribute('aria-current');
+        });
+        go(p);
+        return;
+    }
+    if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        const cur = document.querySelector<HTMLButtonElement>('#nav .nav-item[aria-current="page"]');
+        const page = cur?.dataset.page || 'wifi';
+        if (page === 'wifi') (document.getElementById('btn-rescan') as HTMLButtonElement | null)?.click();
+        else if (page === 'info') (document.getElementById('btn-refresh') as HTMLButtonElement | null)?.click();
+        else if (page === 'check') (document.getElementById('btn-run') as HTMLButtonElement | null)?.click();
+        else go(page);
+    }
+});
 
 // 全局快捷键：/ 聚焦筛选，Esc 清空筛选（弹窗自己处理 Esc）
 document.addEventListener('keydown', (e) => {
@@ -433,6 +493,8 @@ function go(page: string) {
 /* ============================================================
    页面 1 · 网络信息
    ============================================================ */
+let infoCache: any = null;
+
 function openInfo() {
     const page = $('#page');
     page.innerHTML = `
@@ -462,6 +524,8 @@ function openInfo() {
         }
     });
 
+    // 有缓存时先秒显上次数据，再后台刷新
+    if (infoCache) renderNetworkInfo(infoCache, $('#info-body'));
     loadInfo(null);
 }
 
@@ -526,10 +590,12 @@ function renderPublicIPDetail(data: any, body: HTMLElement) {
 
 async function loadInfo(btn: HTMLButtonElement | null) {
     const body = $('#info-body');
+    // 已有缓存时刷新不再闪骨架
     await runAction(btn, body, async () => {
         const json = await GetNetworkInfoJSON();
-        renderNetworkInfo(JSON.parse(json), body);
-    });
+        infoCache = JSON.parse(json);
+        renderNetworkInfo(infoCache, body);
+    }, { skeleton: !infoCache });
     const stamp = document.getElementById('stamp');
     if (stamp) stamp.innerHTML = `<i></i>${nowStamp()}`;
 }
@@ -867,7 +933,51 @@ function openCheck() {
 
     const start = (btn: HTMLButtonElement | null) =>
         runAction(btn, $('#check-body'), async () => {
-            const json = await RunCheckJSON();
+            const box = $('#check-body');
+            // 诊断约需 3 秒，展示分阶段进度，避免只看到单一骨架
+            const stages = [
+                ['基础链路', '检测默认路由、网卡、IP 与网关'],
+                ['域名解析', '检测 DNS 配置、解析与服务器响应'],
+                ['外网连通', '检测 Ping、TCP 443 与 IPv6'],
+                ['应用层', '检测 HTTPS、TLS 证书与系统时间'],
+                ['代理与安全', '检测系统代理、本地代理端口与防火墙'],
+            ];
+            box.innerHTML = `
+                <div class="diag-progress">
+                    <div class="diag-progress-head">
+                        <span class="spinner"></span>
+                        <div class="diag-progress-text"><b id="diag-stage">正在诊断…</b><span id="diag-detail"></span></div>
+                    </div>
+                    <div class="diag-progress-bar"><i id="diag-bar"></i></div>
+                    <div class="diag-progress-steps" id="diag-steps">
+                        ${stages.map((s, i) => `<span class="diag-step" data-i="${i}">${escapeHtml(s[0])}</span>`).join('')}
+                    </div>
+                </div>`;
+            let step = 0;
+            const paint = () => {
+                const st = stages[Math.min(step, stages.length - 1)];
+                const t = document.getElementById('diag-stage');
+                const d = document.getElementById('diag-detail');
+                const bar = document.getElementById('diag-bar');
+                if (t) t.textContent = `正在检测：${st[0]}`;
+                if (d) d.textContent = st[1];
+                if (bar) bar.style.width = `${Math.round(((step + 1) / stages.length) * 85)}%`;
+                document.querySelectorAll<HTMLElement>('#diag-steps .diag-step').forEach((el, i) => {
+                    el.classList.toggle('done', i < step);
+                    el.classList.toggle('cur', i === step);
+                });
+            };
+            paint();
+            const timer = window.setInterval(() => {
+                step = Math.min(step + 1, stages.length - 1);
+                paint();
+            }, 520);
+            let json = '';
+            try {
+                json = await RunCheckJSON();
+            } finally {
+                clearInterval(timer);
+            }
             renderCheckResult(JSON.parse(json), $('#check-body'));
             const stamp = document.getElementById('stamp');
             if (stamp) stamp.innerHTML = `<i></i>${nowStamp()}`;
@@ -1171,6 +1281,12 @@ function openWifi() {
         <div id="wifi-saved">${skeletonRows(3)}</div>
     `;
 
+    // 有上次数据时先秒显，再后台静默刷新
+    if (wifiState.current) {
+        renderWifiAll();
+        showWifiSyncing(true);
+    }
+
     $('#btn-rescan').addEventListener('click', (e) => loadWifi(e.currentTarget as HTMLButtonElement));
     $('#btn-allpass').addEventListener('click', async (e) => {
         const btn = e.currentTarget as HTMLButtonElement;
@@ -1362,9 +1478,29 @@ function openPasswordsModal(data: any) {
     });
 }
 
+/** 静默刷新时页头的小提示（不打断阅读） */
+function showWifiSyncing(on: boolean) {
+    let tip = document.getElementById('wifi-syncing');
+    if (on) {
+        if (!tip) {
+            const head = document.querySelector('#page .page-head .stamp');
+            if (!head) return;
+            tip = document.createElement('span');
+            tip.id = 'wifi-syncing';
+            tip.className = 'sync-tip';
+            tip.innerHTML = '<i class="sync-dot"></i>同步中…';
+            head.insertAdjacentElement('afterend', tip);
+        }
+    } else if (tip) {
+        tip.remove();
+    }
+}
+
 /** 加载当前连接、已保存网络与附近扫描（自动执行，不需要用户先点按钮） */
 async function loadWifi(btn: HTMLButtonElement | null) {
     if (btn) btn.disabled = true;
+    progressStart();
+    showWifiSyncing(true);
     const near = $('#wifi-near');
     const saved = $('#wifi-saved');
     if (!wifiState.current) {
@@ -1418,6 +1554,8 @@ async function loadWifi(btn: HTMLButtonElement | null) {
         return;
     } finally {
         if (btn) btn.disabled = false;
+        progressDone();
+        showWifiSyncing(false);
     }
     renderWifiAll();
 }

@@ -118,6 +118,9 @@ func GetDNSServers() []string {
 }
 
 func GetPublicIP() string {
+	if ip, ok := publicIPCache.get("ip"); ok {
+		return ip
+	}
 	// 纯 HTTP：不依赖 curl，且环境里有代理时自动走代理（GUI 以 root 运行时会丢掉用户代理环境变量，
 	// 所以这里再探测本机常见代理端口作为兜底）
 	urls := []string{
@@ -127,7 +130,6 @@ func GetPublicIP() string {
 		"https://ipv4.icanhazip.com",
 		"https://api.ipify.org",
 	}
-	client := &http.Client{Timeout: 5 * time.Second}
 	fetch := func(c *http.Client, u string) string {
 		resp, err := c.Get(u)
 		if err != nil {
@@ -144,22 +146,44 @@ func GetPublicIP() string {
 		}
 		return ""
 	}
-	for _, u := range urls {
-		if ip := fetch(client, u); ip != "" {
-			return ip
+	// 并发竞速：先返回成功的地址，比串行逐个超时快很多
+	race := func(c *http.Client, list []string) string {
+		ch := make(chan string, len(list))
+		for _, u := range list {
+			u := u
+			go func() { ch <- fetch(c, u) }()
 		}
+		for range list {
+			select {
+			case ip := <-ch:
+				if ip != "" {
+					return ip
+				}
+			case <-time.After(6 * time.Second):
+				return ""
+			}
+		}
+		return ""
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	if ip := race(client, urls); ip != "" {
+		publicIPCache.set("ip", ip)
+		return ip
 	}
 	// 兜底：探测本机代理端口
 	for _, port := range []int{7897, 7890, 7891, 10809, 10808, 8080, 2080} {
 		proxyURL := fmt.Sprintf("http://127.0.0.1:%d", port)
 		if pu, err := url.Parse(proxyURL); err == nil {
 			pc := &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(pu)}}
-			for _, u := range urls {
-				if ip := fetch(pc, u); ip != "" {
-					return ip
-				}
+			if ip := race(pc, urls[:3]); ip != "" {
+				publicIPCache.set("ip", ip)
+				return ip
 			}
 		}
+	}
+	// 失败时回退到上一次结果，避免界面闪成「无法获取」
+	if ip, ok := publicIPCache.getStale("ip"); ok {
+		return ip
 	}
 	return "无法获取"
 }

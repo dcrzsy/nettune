@@ -1,12 +1,14 @@
 package core
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // iwPath 找到 iw 可执行文件（root 下 PATH 通常含 /usr/sbin，但普通用户可能没有）
@@ -123,17 +125,38 @@ func scanWidths(dev string) map[string]int {
 	if iw == "" {
 		return nil
 	}
+	// iw 主动扫描一次约 1 秒，缓存 20 秒，页面内多次读取直接命中
+	widthCache.mu.Lock()
+	if it, ok := widthCache.items[dev]; ok && time.Now().Before(it.exp) {
+		widthCache.mu.Unlock()
+		var m map[string]int
+		if err := json.Unmarshal([]byte(it.val), &m); err == nil {
+			return m
+		}
+	} else {
+		widthCache.mu.Unlock()
+	}
+	var result map[string]int
 	if c, out, _ := runCmdTimeout(8_000_000_000, iw, "dev", dev, "scan"); c == 0 && strings.Contains(out, "BSS ") {
 		if m := parseScanWidths(out); len(m) > 0 {
-			return m
+			result = m
 		}
 	}
-	if c, out, _ := runCmdTimeout(5_000_000_000, iw, "dev", dev, "scan", "dump"); c == 0 && strings.Contains(out, "BSS ") {
-		if m := parseScanWidths(out); len(m) > 0 {
-			return m
+	if result == nil {
+		if c, out, _ := runCmdTimeout(5_000_000_000, iw, "dev", dev, "scan", "dump"); c == 0 && strings.Contains(out, "BSS ") {
+			if m := parseScanWidths(out); len(m) > 0 {
+				result = m
+			}
 		}
 	}
-	return nil
+	if result != nil {
+		if b, err := json.Marshal(result); err == nil {
+			widthCache.mu.Lock()
+			widthCache.items[dev] = cacheItem{val: string(b), exp: time.Now().Add(20 * time.Second)}
+			widthCache.mu.Unlock()
+		}
+	}
+	return result
 }
 
 // linkWidth 读取当前链路实际带宽（MHz），来源：`iw dev <iface> link` 的速率描述（如 `80MHz`）。

@@ -116,6 +116,9 @@ func WiFiListJSON() string {
 	if !nmcliAvailable() {
 		return ToJSON(map[string]string{"error": "未找到 nmcli"})
 	}
+	if cached, ok := wifiListCache.get("list"); ok {
+		return cached
+	}
 	code, stdout, _ := runCmd("nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "connection", "show")
 	if code != 0 {
 		return ToJSON(map[string]string{"error": "无法获取 WiFi 列表"})
@@ -146,7 +149,9 @@ func WiFiListJSON() string {
 			})
 		}
 	}
-	return ToJSON(list)
+	out := ToJSON(list)
+	wifiListCache.set("list", out)
+	return out
 }
 
 // WiFiScanResult 表示扫描到的 WiFi
@@ -162,16 +167,22 @@ type WiFiScanResult struct {
 	Security string `json:"security"`
 }
 
-// WiFiScanJSON 返回附近 WiFi 扫描结果
-func WiFiScanJSON() string {
+// nmcliScanList 读取附近 WiFi 扫描结果（带短 TTL 缓存，供多个接口共享）
+func nmcliScanList() ([]WiFiScanResult, bool) {
 	if !nmcliAvailable() {
-		return ToJSON(map[string]string{"error": "未找到 nmcli"})
+		return nil, false
+	}
+	if cached, ok := wifiScanCache.get("scan"); ok {
+		var list []WiFiScanResult
+		if err := json.Unmarshal([]byte(cached), &list); err == nil {
+			return list, true
+		}
 	}
 	code, stdout, _ := runCmd("nmcli", "-t", "-f", "ACTIVE,BSSID,SSID,MODE,CHAN,RATE,SIGNAL,BARS,SECURITY", "device", "wifi", "list")
 	if code != 0 {
-		return ToJSON(map[string]string{"error": "无法扫描 WiFi"})
+		return nil, false
 	}
-	var list []WiFiScanResult
+	list := []WiFiScanResult{}
 	for _, line := range strings.Split(strings.TrimSpace(stdout), "\n") {
 		parts := splitNmcliTerse(line)
 		if len(parts) < 9 {
@@ -179,7 +190,7 @@ func WiFiScanJSON() string {
 		}
 		signal, _ := strconv.Atoi(parts[6])
 		list = append(list, WiFiScanResult{
-			InUse:    parts[0] == "yes" || parts[0] == "是",
+			InUse:    parts[0] == "*" || parts[0] == "yes" || parts[0] == "是",
 			BSSID:    parts[1],
 			SSID:     parts[2],
 			Mode:     parts[3],
@@ -189,6 +200,21 @@ func WiFiScanJSON() string {
 			Bars:     parts[7],
 			Security: parts[8],
 		})
+	}
+	if b, err := json.Marshal(list); err == nil {
+		wifiScanCache.set("scan", string(b))
+	}
+	return list, true
+}
+
+// WiFiScanJSON 返回附近 WiFi 扫描结果
+func WiFiScanJSON() string {
+	if !nmcliAvailable() {
+		return ToJSON(map[string]string{"error": "未找到 nmcli"})
+	}
+	list, ok := nmcliScanList()
+	if !ok {
+		return ToJSON(map[string]string{"error": "无法扫描 WiFi"})
 	}
 	return ToJSON(list)
 }

@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"sync"
 	"fmt"
 	"io"
 	"net/http"
@@ -66,6 +67,14 @@ type WiFiChannelAnalysis struct {
 
 // activeBSSID 返回当前连接使用的 BSSID
 func activeBSSID() string {
+	// 直接复用扫描缓存里的活动条目，避免每次多起一个 nmcli 进程
+	if list, ok := nmcliScanList(); ok {
+		for _, n := range list {
+			if n.InUse {
+				return n.BSSID
+			}
+		}
+	}
 	if !nmcliAvailable() {
 		return ""
 	}
@@ -171,17 +180,50 @@ func isOwnRouterAP(n WiFiScanResult, curSSID, curBSSID string) bool {
 
 // WiFiChannelAnalysisJSON 分析附近 WiFi 信道占用情况并给出优化建议
 func WiFiChannelAnalysisJSON() string {
-	curSSID, dev, sigStr, connName := activeWiFiInfo()
-	curBSSID := activeBSSID()
-	curSig, _ := strconv.Atoi(sigStr)
-	// 信道带宽（MHz）：优先 iw 主动扫描；普通用户拿不到时退回缓存扫描 + 当前链路实际带宽
-	widths := scanWidths(dev)
-	curWidth := linkWidth(dev)
+	// 扫描结果、当前连接、带宽探测互相独立，并行执行降低等待
+	var (
+		curSSID, dev, sigStr, connName string
+		curBSSID                       string
+		widths                         map[string]int
+		curWidth                       int
+		nets                           []WiFiScanResult
+	)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		curSSID, dev, sigStr, connName = activeWiFiInfo()
+	}()
+	go func() {
+		defer wg.Done()
+		nets, _ = nmcliScanList()
+		for _, n := range nets {
+			if n.InUse {
+				curBSSID = n.BSSID
+				break
+			}
+		}
+	}()
+	wg.Wait()
+	if curBSSID == "" {
+		curBSSID = activeBSSID()
+	}
+	// 带宽探测依赖出口网卡，拿到设备名后再并行
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		widths = scanWidths(dev)
+	}()
+	go func() {
+		defer wg.Done()
+		curWidth = linkWidth(dev)
+	}()
+	wg.Wait()
 	if curWidth == 0 && widths != nil {
 		curWidth = widths[strings.ToUpper(curBSSID)]
 	}
+	curSig, _ := strconv.Atoi(sigStr)
 
-	var nets []WiFiScanResult
 	lockedBSSID := ""
 	if connName != "" && nmcliAvailable() {
 		if c, out, _ := runCmd("nmcli", "-g", "802-11-wireless.bssid", "connection", "show", connName); c == 0 {
@@ -197,29 +239,6 @@ func WiFiChannelAnalysisJSON() string {
 		CurrentWidth:       curWidth,
 		CurrentSignal:      curSig,
 		CurrentBSSIDLocked: lockedBSSID,
-	}
-	if nmcliAvailable() {
-		code, stdout, _ := runCmd("nmcli", "-t", "-f", "ACTIVE,BSSID,SSID,MODE,CHAN,RATE,SIGNAL,BARS,SECURITY", "device", "wifi", "list")
-		if code == 0 {
-			for _, line := range strings.Split(strings.TrimSpace(stdout), "\n") {
-				p := splitNmcliTerse(line)
-				if len(p) < 9 {
-					continue
-				}
-				sig, _ := strconv.Atoi(p[6])
-				nets = append(nets, WiFiScanResult{
-					InUse:    p[0] == "*" || p[0] == "yes" || p[0] == "是",
-					BSSID:    p[1],
-					SSID:     p[2],
-					Mode:     p[3],
-					Channel:  p[4],
-					Rate:     p[5],
-					Signal:   sig,
-					Bars:     p[7],
-					Security: p[8],
-				})
-			}
-		}
 	}
 
 	// 当前连接信息
@@ -686,31 +705,9 @@ func RouterInfoJSON() string {
 
 // scanWiFiList 读取附近 WiFi 扫描列表
 func scanWiFiList() []WiFiScanResult {
-	if !nmcliAvailable() {
+	list, ok := nmcliScanList()
+	if !ok {
 		return nil
-	}
-	code, stdout, _ := runCmd("nmcli", "-t", "-f", "ACTIVE,BSSID,SSID,MODE,CHAN,RATE,SIGNAL,BARS,SECURITY", "device", "wifi", "list")
-	if code != 0 {
-		return nil
-	}
-	var list []WiFiScanResult
-	for _, line := range strings.Split(strings.TrimSpace(stdout), "\n") {
-		p := splitNmcliTerse(line)
-		if len(p) < 9 {
-			continue
-		}
-		sig, _ := strconv.Atoi(p[6])
-		list = append(list, WiFiScanResult{
-			InUse:    p[0] == "*" || p[0] == "yes" || p[0] == "是",
-			BSSID:    p[1],
-			SSID:     p[2],
-			Mode:     p[3],
-			Channel:  p[4],
-			Rate:     p[5],
-			Signal:   sig,
-			Bars:     p[7],
-			Security: p[8],
-		})
 	}
 	return list
 }
